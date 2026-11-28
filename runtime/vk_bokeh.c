@@ -388,8 +388,12 @@ void vk_bokeh_draw(VkExec *ex) {
     if (!K.mode || !K.gbuf || K.post || K.cam_ok || !ex->depth.image || ex->depth.image != K.depth.image) return;
     const p_bind_buf *b = &ex->ubo[0][0];
     if (b->size != CAM_SIZE || !b->addr) return;
+    // The block from the submit's snapshot, else from guest memory once vk_mem_resolve says all of it is backed (as
+    // vk_exec_draw.c fs_c3_read does); neither: this draw is skipped and the next one tried.
     const float *f = (const float *)vk_usnap_bytes(b->addr, CAM_SIZE);
-    if (!f) f = (const float *)(uintptr_t)b->addr;
+    VkMemSpan ms;
+    if (!f && vk_mem_resolve(b->addr, CAM_SIZE, &ms)) f = (const float *)(uintptr_t)b->addr;
+    if (!f) return;
     const float *zr = f + 5 * 4, *wr = f + 6 * 4;
     if (!(wr[0] == 0 && wr[1] == 0 && wr[2] == -1.0f && wr[3] == 0 && zr[0] == 0 && zr[1] == 0 && zr[3] != 0)) return;
     // The shaders read the depth as OpenGL clip depth (-w..w, stored as z_ndc * 0.5 + 0.5), which is what the game sets
