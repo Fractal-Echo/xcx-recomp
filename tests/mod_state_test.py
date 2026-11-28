@@ -392,6 +392,15 @@ class RuntimeValues(ModState):
         self.assertEqual(self.answers(out, 'vget'), [['1', '9500'], ['1', '3'], ['0', '0']])
         self.assertEqual(self.answers(out, 'loads'), [['1', '1']])
 
+    def test_a_value_named_like_a_flag_stays_apart_from_it(self):
+        out = self.run_script(f'set 1 {FLAG} 7', 'vset isle seen 3', f'get 1 {FLAG}', 'vget isle seen', *self.save())
+        self.assertEqual(self.answers(out, 'get'), [['1', '7']])
+        self.assertEqual(self.answers(out, 'vget'), [['1', '3']])
+        st = self.state()['mods']['isle']
+        self.assertEqual((st['flags']['seen'], st['values']), (7, {'seen': 3}))
+        out = self.run_script(*self.load(), 'present 10', f'get 1 {FLAG}', 'vget isle seen')
+        self.assertEqual((self.answers(out, 'get'), self.answers(out, 'vget')), ([['1', '7']], [['1', '3']]))
+
     def test_a_runtime_owner_not_registered_is_kept_as_it_was(self):
         self.run_script('owner core-feature', 'vset core-feature round 2968', *self.save())
         self.run_script(*self.load(), 'present 10', *self.save())   # a build without the feature: section kept

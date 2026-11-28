@@ -425,26 +425,29 @@ static void init_once(void) {
 }
 
 // ---- stored values
-// The stored value of (owner, name); NULL when none.
-static Value *val_of(const char *owner, const char *name) {
+// The stored value of (owner, name) among the game's flags and marks (runtime 0) or the runtime's values (1); NULL
+// when none. The two never share an entry, so a value named like one of the mod's flags stays apart from it.
+static Value *val_of(const char *owner, const char *name, int runtime) {
     for (int i = 0; i < nvals; i++)
-        if (!strcmp(vals[i].owner, owner) && !strcmp(vals[i].name, name)) return &vals[i];
+        if (vals[i].runtime == runtime && !strcmp(vals[i].owner, owner) && !strcmp(vals[i].name, name)) return &vals[i];
     return NULL;
 }
 // g: the generation it was set in (the game's sets: the current one; values read from a file: 0, older than any load).
-static void val_put(const char *owner, const char *name, uint32_t v, uint32_t g) {
-    Value *e = val_of(owner, name);
+static void val_put(const char *owner, const char *name, int runtime, uint32_t v, uint32_t g) {
+    Value *e = val_of(owner, name, runtime);
     if (!e) {
         vals = grow(vals, &capvals, nvals + 1, sizeof *vals);
         e = &vals[nvals++];
         snprintf(e->owner, sizeof e->owner, "%s", owner);
         snprintf(e->name, sizeof e->name, "%s", name);
-        e->runtime = 0;
+        e->runtime = (uint8_t)runtime;
     }
     e->value = v;
     e->gen = g;
 }
-static void val_set(const char *owner, const char *name, uint32_t v) { val_put(owner, name, v, gen); }
+static void val_set(const char *owner, const char *name, int runtime, uint32_t v) {
+    val_put(owner, name, runtime, v, gen);
+}
 
 // The (owner, name) of a mod id: its declaration, or "_undeclared" with the number, so nothing a mod sets is lost.
 static void name_of(uint8_t kind, uint32_t type, uint32_t id, char owner[64], char name[96]) {
@@ -500,7 +503,7 @@ int mod_flag_get(Cpu *c) {
     plat_mutex_lock(&lock);
     init_once();
     name_of(K_FLAG, (uint32_t)c->x[0], id, owner, name);
-    Value *v = val_of(owner, name);
+    Value *v = val_of(owner, name, 0);
     c->x[0] = v ? v->value : 0;
     plat_mutex_unlock(&lock);
     return 1;
@@ -513,9 +516,9 @@ int mod_flag_set(Cpu *c) {
     plat_mutex_lock(&lock);
     init_once();
     name_of(K_FLAG, (uint32_t)c->x[0], id, owner, name);
-    Value *v = val_of(owner, name);
+    Value *v = val_of(owner, name, 0);
     c->x[8] = v ? v->value : 0;   // the game's function leaves the old value in x8
-    val_set(owner, name, (uint32_t)c->x[2]);
+    val_set(owner, name, 0, (uint32_t)c->x[2]);
     plat_mutex_unlock(&lock);
     return 1;
 }
@@ -530,7 +533,7 @@ uint64_t mod_reward_test(uint64_t index, uint64_t word, uint64_t mask) {
     plat_mutex_lock(&lock);
     init_once();
     name_of(K_REWARD, 0, cur_reward, owner, name);
-    Value *v = val_of(owner, name);
+    Value *v = val_of(owner, name, 0);
     uint64_t r = v && v->value ? mask : 0;
     plat_mutex_unlock(&lock);
     return r;
@@ -541,7 +544,7 @@ uint64_t mod_reward_claim(uint64_t word, uint64_t old) {
     char owner[64], name[96];
     plat_mutex_lock(&lock);
     name_of(K_REWARD, 0, cur_reward, owner, name);
-    val_set(owner, name, 1);
+    val_set(owner, name, 0, 1);
     plat_mutex_unlock(&lock);
     rt_log("mods: survey reward %s/%s claimed (kept in the mod state)", owner, name);
     cur_reward = 0;
@@ -570,7 +573,7 @@ static void write_values(Out *o, const char *owner, uint8_t kind, int indent) {
     for (int i = 0; i < n; i++) {
         putf(o, "%s\n%*s", i ? "," : "", indent + 2, "");
         put_str(o, names[i]);
-        putf(o, ": %u", val_of(owner, names[i])->value);
+        putf(o, ": %u", val_of(owner, names[i], kind == K_VALUE)->value);
     }
     if (n) putf(o, "\n%*s", indent, "");
     puts_(o, "}");
@@ -739,10 +742,8 @@ static void read_values(J *j, const char *owner, int runtime) {
         char name[96];
         if (!jcopy(name, sizeof name, k, kn)) { j->bad = 1; return; }
         uint32_t v = jnum(j);
-        if (!j->bad && !val_of(owner, name)) {   // what the game set since the load wins
-            val_put(owner, name, v, 0);
-            val_of(owner, name)->runtime = (uint8_t)runtime;
-        }
+        if (!j->bad && !val_of(owner, name, runtime))   // what the game set since the load wins
+            val_put(owner, name, runtime, v, 0);
     }
 }
 
@@ -1064,23 +1065,20 @@ int mod_state_feature(const char *feature, char *owner, size_t cap) {
 int mod_state_value(const char *owner, const char *name, uint32_t *v) {
     if (!enabled()) return 0;
     plat_mutex_lock(&lock);
-    const Value *e = val_of(owner, name);
-    int ok = e && e->runtime;
+    const Value *e = owner && name ? val_of(owner, name, 1) : NULL;
+    int ok = e != NULL;
     if (ok && v) *v = e->value;
     plat_mutex_unlock(&lock);
     return ok;
 }
 
 void mod_state_set_value(const char *owner, const char *name, uint32_t v) {
-    if (!enabled() || !plain(name, (int)strlen(name)) || strlen(name) >= 96) return;
+    if (!owner || !name || !enabled() || !plain(name, (int)strlen(name)) || strlen(name) >= 96) return;
     plat_mutex_lock(&lock);
     init_once();
     if (owner_on(owner)) {
-        Value *e = val_of(owner, name);
-        if (!e || e->value != v || !e->runtime) {
-            val_set(owner, name, v);
-            val_of(owner, name)->runtime = 1;
-        }
+        Value *e = val_of(owner, name, 1);
+        if (!e || e->value != v) val_set(owner, name, 1, v);
     }
     plat_mutex_unlock(&lock);
 }
