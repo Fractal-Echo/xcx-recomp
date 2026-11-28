@@ -1,8 +1,8 @@
 """Every settings description in runtime/ui_text.c, in every language, fits the menu's description pane.
 
-The pane (runtime/ui/option_rows.cpp desc_set) copies a description into 512 bytes and then adds a note under it: "set
+The pane (runtime/ui/option_rows.cpp desc_set) copies a description into 1024 bytes and then adds a note under it: "set
 by environment variable XCX_..." when the environment fixes the row, or "after restart". A description that leaves
-no room for the note loses it, and one over 512 bytes shows nothing at all. Cyrillic letters take 2 bytes in UTF-8,
+no room for the note loses it, and one over 1024 bytes shows nothing at all. Cyrillic letters take 2 bytes in UTF-8,
 so a Russian text of the same length as its English one is about twice as long here. No game files.
 
     python tests/menu_text_test.py
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PANE = 512          # option_rows.cpp struct Desc
+PANE = 1024         # option_rows.cpp struct Desc
 
 
 def key_room():
