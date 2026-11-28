@@ -86,6 +86,22 @@
 # 1.5, 2, 3 or 4. Turn on replay_async = 1 before raising it: without it the extra people slow busy places a lot (in
 # the Commercial District at 4x, about 66 instead of 90 fps). Changes take effect at once.
 # crowd_distance = 1
+# Ambient occlusion, the soft shading where surfaces meet: original (the game's, with soft halos), light (sharper, in
+# creases only), medium (also broad shade under bushes and foliage) or strong (deeper, at the full scene size, at some
+# GPU cost). Changes take effect at once.
+# ao = original
+# Bloom, the glow around bright light, by amount: off, soft (half the game's), original, strong (1.5 times) or
+# intense (twice). Changes take effect at once.
+# bloom = original
+# Camera rain droplets: 1 (default) keeps the round droplets the game draws just in front of the camera in rain; 0
+# leaves them out (the falling rain stays). Changes take effect at once.
+# rain_droplets = 1
+# Depth of field during play, softening what is far away: off (default), horizon (from about 800 m), vista (from
+# about 300 m) or portrait (from about 100 m). Changes take effect at once.
+# bokeh = off
+# With bokeh on: bokeh_sky = 1 blurs the sky too, and bokeh_clouds = 1 the clouds; 0 (default) keeps each sharp.
+# bokeh_sky = 0
+# bokeh_clouds = 0
 
 [game]
 # 1 turns cheats on: the F1 menu gets its Cheats tab, and the cheats switched on there run. 0 (default) keeps every
