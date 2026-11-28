@@ -19,7 +19,8 @@ Every runtime/*.c is compiled. build/<version>/modules.c carries the layout, the
 expected SHA-256 of each ExeFS file (tools/data/expected-<display version>.json) and the default game paths
 (--exefs, --romfs, --profile), which xcx.exe uses unless its own command line names others. tools/romfs_index.py
 writes build/<version>/romfs-index.bin and romfs_config.h from the RomFS directory's index.json (runtime/romfs.c reads
-the index next to xcx.exe).
+the index next to xcx.exe). tools/cfg_rows.py writes cfg_rows_list.h, the list of runtime/cfg_rows/*.inc that
+runtime/cfg.c's settings table is collected from.
 
 Private builds reuse the main build's objects. When --out differs from build/<version>, the main build's generated
 objects are up to date (checked with a dry run of its build.ninja) and every header they include from runtime/ is
@@ -53,7 +54,8 @@ game hashes and version in) and links them with that library. The library holds 
 
 --cpu x86-64-v2 builds for processors without AVX2 (before Intel Haswell and AMD Excavator) instead of x86-64-v3. It
 applies to the generated C and runtime/ alike, so a --runtime-lib must be built with the same --cpu. Without FMA in
-hardware every fused multiply-add of the game becomes a call to the C library's fma, so such a build runs slower.
+hardware a single-precision fused multiply-add takes a dozen instructions (runtime/simd_fp.h FN(hfma)) and a double
+one a call to the C library's fma, so such a build runs slower.
 
 Standard library only.
 """
@@ -69,6 +71,7 @@ import sys
 import time
 from pathlib import Path
 
+import cfg_rows
 import romfs_index
 from build_shaders import stale as stale_shaders
 from check_content import GENERATED_MARKER
@@ -869,6 +872,7 @@ def main():
     stale = stale_shaders(RUNTIME)
     if stale:
         sys.exit(f'{stale[0]}: its SPIR-V header no longer matches; run python tools/build_shaders.py')
+    cfg_rows.write_list(out, RUNTIME)   # runtime/cfg.c's settings rows (tools/cfg_rows.py)
     skip = {s for s in args.skip_runtime.split(',') if s}
     main_out = (ROOT / 'build' / args.version).resolve()
     pairs = None
