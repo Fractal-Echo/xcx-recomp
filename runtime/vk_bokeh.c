@@ -92,7 +92,7 @@ static void read_setting(void) {
     int mode = !strcmp(m, "horizon") ? MODE_HORIZON : !strcmp(m, "vista") ? MODE_VISTA
              : !strcmp(m, "portrait") ? MODE_PORTRAIT
                                                       : MODE_OFF;
-    // The menu greys the row on other game builds (rt_effects_available); an xcx.ini or environment value must not turn
+    // The menu grays the row on other game builds (rt_effects_available); an xcx.ini or environment value must not turn
     // it on there either: only 2.0.0's scene was checked.
     if (mode && !rt_effects_available()) {
         static int told;
