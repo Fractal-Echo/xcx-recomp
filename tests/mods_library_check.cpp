@@ -31,6 +31,27 @@ __attribute__((weak)) int bdat_merge_mod_tag(const char *, char *out, size_t, in
 }
 __attribute__((weak)) int romfs_mod_has_other_files(const char *) { return 0; }
 __attribute__((weak)) int romfs_mods_set(const char *, int) { return 0; }
+// The Mod priority section's calls (#193's merges, restart and list changes), all idle here: this test is about the
+// library list above it (tests/mods_priority_check.cpp tests that section)
+__attribute__((weak)) void romfs_mods_check_files(void) {}
+__attribute__((weak)) int romfs_mods_list_changed(void) { return 0; }
+__attribute__((weak)) int romfs_mod_changed(const char *) { return 0; }
+__attribute__((weak)) int romfs_mods_restore_list(void) { return 0; }
+__attribute__((weak)) int romfs_mods_premerge(void) { return 0; }
+__attribute__((weak)) int romfs_mods_premerge_state(void) { return 0; }
+__attribute__((weak)) int romfs_mods_auto_merge(void) { return 0; }
+__attribute__((weak)) void romfs_mods_set_auto_merge(int) {}
+__attribute__((weak)) int romfs_game_in_world(void) { return 0; }
+__attribute__((weak)) void modlib_reread_enabled(void) {}
+__attribute__((weak)) int rt_restart_game(void) { return 0; }
+__attribute__((weak)) int rt_restart_started(void) { return 0; }
+__attribute__((weak)) int bdat_merge_mod_lines(const char *, int, char (*)[320], int *, int) { return 0; }
+__attribute__((weak)) int bdat_merge_next_status(int, char *, size_t, int *) { return 0; }
+__attribute__((weak)) int bdat_merge_next_mod_tag(const char *, char *out, size_t, int *flags) {
+    if (out) out[0] = 0;
+    if (flags) *flags = 0;
+    return 0;
+}
 const char *cfg_value(const char *) { return "en"; }
 unsigned cfg_version(void) { return 1; }
 const char *ov_language(void) { return "en-US"; }
