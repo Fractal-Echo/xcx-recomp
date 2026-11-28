@@ -664,7 +664,7 @@ def chunk_text(name, number, emitter, fns):
     hook_header = '#include "appendage_glyph.h"\n' if any('appendage_glyph_' in s for s in body) else ''
     if any('romfs_mod_declines' in s for s in body):
         hook_header += '#include "romfs_mods.h"\n'
-    if any(re.search(r'\bmod_(flag_get|flag_set|reward_begin|reward_test|reward_claim)\(', s) for s in body):
+    if any(call in s for call in mod_state.CALLS for s in body):
         hook_header += '#include "mod_state.h"\n'
     return (header(f'{name} chunk {number:04d}') + '#include "cpu.h"\n#include "simd.h"\n' + hook_header + '\n' + protos + '\n'
             + '\n\n'.join(body) + '\n')

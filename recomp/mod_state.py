@@ -19,6 +19,7 @@ before, so a write by another thread in those few instructions would be undone; 
 was not traced.) The grant's entry (main+0x561b90) forgets the row the
 last grant tested.
 """
+import re
 
 BUILD = 'ec4ed46bbc4a9ebbe7ce0af7a4a8ebbc09e5724a'
 SHA256 = '0a9dbf1f3816dd0fab0a08883d538c74d9b9fd7d939cb29aaf0947d71a201026'
@@ -30,6 +31,10 @@ ENTRIES = {FLAG_GET: 'if (mod_flag_get(c)) return;',
            GRANT: 'mod_reward_begin();'}
 AFTER = {0x561cd0: 'c->x[8] = mod_reward_test(c->x[0], c->x[8], c->x[23]);',
          0x561f78: 'c->x[9] = mod_reward_claim(c->x[9], LD32(c->x[24] + c->x[8]));'}
+# The runtime functions these hooks call ("mod_flag_get(", ...), from their lines: a chunk that calls one includes
+# mod_state.h. By name, as the register planner rewrites the arguments (c->x[8] becomes a local) in the emitted text.
+CALLS = tuple(sorted({f + '(' for line in (*ENTRIES.values(), *AFTER.values())
+                      for f in re.findall(r'\b(mod_\w+)\(', line)}))
 WORDS = {FLAG_GET: 0xf000f649,   # adrp x9, <the flag tables' page>: the first instruction of both functions
          FLAG_SET: 0xf000f649,
          GRANT: 0xd10383ff,      # sub sp, sp, #0xe0
