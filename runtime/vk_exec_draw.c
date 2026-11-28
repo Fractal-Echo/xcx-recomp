@@ -101,8 +101,14 @@ static struct {
     VkPipeline pipe[2];                  // bound per bind point: 0 graphics, 1 compute
     VkPipeState st;                      // the state of the last draw whose dynamic state was recorded
     int st_valid;                        // cleared when a graphics pipeline is bound
-    VkPipeState dyn;                     // the state vk_pipeline_set_dynamic(_delta) last recorded
-    int dyn_valid;                       // not cleared by a pipeline bind: dynamic state stays (vk_pipeline.c set_dynamic)
+    // dyn: the state vk_pipeline_set_dynamic(_delta) last recorded. dyn_valid is not cleared by a pipeline bind (dynamic
+    // state stays, vk_pipeline.c set_dynamic). The delta records only the commands whose values differ from dyn, so dyn
+    // must be what the command buffer really holds: every path that records commands of its own into it (a pipeline,
+    // descriptors, dynamic state: vk_ao.c, vk_bokeh.c, vk_dlss.c, the motion pass, a command buffer split in
+    // vk_exec.c) must call vk_exec_draw_new_cb after them. A path that does not leaves the next draws with the wrong
+    // state and no validation error.
+    VkPipeState dyn;
+    int dyn_valid;
     VkBuffer vb[17];                     // vertex buffers last bound
     VkDeviceSize vo[17], vsz[17], vstr[17];
     int vcls[17];                        // their pool class and pool record, for the census
