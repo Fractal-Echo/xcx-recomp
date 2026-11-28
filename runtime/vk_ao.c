@@ -364,10 +364,10 @@ int vk_ao_draw(VkExec *ex, int kind, const float proj[4]) {
     if (!vk_ao_active()) return 0;
     const VkExecTarget *t = &ex->color[0];
     // A blur: skipped once ours ran, when it draws into a target like the game's occlusion target. Only the draw is
-    // skipped, not its pass, so this assumes the blur's pass never begins with a clear of that target: a clear would
-    // wipe the occlusion ours wrote there, and the lighting would read a cleared target. 2.0.0's blur passes do not
-    // clear (the occlusion ours wrote reaches the lighting, in pictures at every mode); a build whose pass clears needs
-    // the pass skipped too.
+    // skipped, not its pass, so this assumes the game clears that target nowhere between the occlusion and its blurs
+    // (the replay records a clear as its own command, vk_exec.c): a clear would wipe the occlusion ours wrote there,
+    // and the lighting would read a cleared target. 2.0.0 does not (the occlusion ours wrote reaches the lighting, in
+    // pictures at every mode); a build that clears there needs that clear skipped too.
     if (kind != 1)
         return K.ran && !K.other && ex->pass_ncolor == 1 && t->format == K.game.format && t->width == K.game.width &&
                t->height == K.game.height;

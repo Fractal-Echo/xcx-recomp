@@ -2051,23 +2051,25 @@ static float bloom_scale(void) {
     return scale;
 }
 
-// The copy is as big as the game's binding (u->size; 2.0.0's shader reads c3[0..1], 32 bytes), so a program that
-// reads more of the block still finds the game's values there. A binding without a size copies those 32 bytes, one
-// over the buffer keeps the game's weights.
+// The weights are c3[1].xyz of the first 32 bytes, read as they always were. The copy is as big as the game's binding
+// (u->size; 2.0.0 binds 32 bytes, the two vectors its shader reads), so a program that reads more of the block still
+// finds the game's values there: the rest comes from a read of the whole binding. When that read fails, or the binding
+// is over 512 bytes, the copy is the 32 bytes alone (logged once).
 static int bloom_copy(VkExec *ex, float scale, VkDescriptorBufferInfo *out) {
     enum { MIN = 2 * 16 };
-    float c3[128];
+    float c3[128], whole[128];
+    if (!fs_c3_read(ex, c3, MIN)) return 0;
     uint32_t n = ex->ubo[NVN_STAGE_FS][0].size;
-    if (!n) n = MIN;
-    if (n < MIN) return 0;
-    if (n > sizeof c3) {
-        static int big;
-        if (!big) big = 1, rt_log("bloom: a bloom block of %u bytes is over %u: the game's weights", n, (unsigned)sizeof c3);
-        return 0;
+    if (n > MIN && (n > sizeof whole || !fs_c3_read(ex, whole, n))) {
+        static int part;
+        if (!part) part = 1, rt_log("bloom: the bloom block's %u bytes are not readable whole: a copy of its first %u", n,
+                                    (unsigned)MIN);
+        n = MIN;
     }
-    if (!fs_c3_read(ex, c3, n)) return 0;
+    if (n > MIN) memcpy((uint8_t *)c3 + MIN, (const uint8_t *)whole + MIN, n - MIN);
+    if (n < MIN) n = MIN;
     static int told;
-    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f, a %u-byte block)", c3[4], c3[5],
+    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f, copying %u bytes)", c3[4], c3[5],
                                   c3[6], n);
     for (int i = 4; i < 7; i++) c3[i] *= scale;
     VkBuffer b;
