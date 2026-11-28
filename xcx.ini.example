@@ -258,6 +258,9 @@
 [files]
 # Folder with RomFS mod files that replace or add game files. Default: none.
 # romfs_mods =
+# Save folder. Default: the profile folder next to xcx.exe, else the one the build was made with. A relative path is
+# relative to the folder of xcx.exe; --profile on the command line overrides this.
+# profile_dir =
 
 [diagnostics]
 # Extra lines in the log, comma separated: svc, host, ipc, fs, gfx, perf, sched, audio, present or all. The menu's
