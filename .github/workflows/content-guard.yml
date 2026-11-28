@@ -24,6 +24,7 @@ jobs:
           clang --version
           python tests/day_length_test.py -v
           python tests/menu_text_test.py -v
+          python tests/cfg_rows_test.py -v
       # xcx.ini.example and the settings rows (runtime/cfg_rows/) agree on every key's section. No game files.
       - name: Example ini sections test
         run: python tests/ini_sections_test.py -v
