@@ -749,10 +749,12 @@ static int usage(const char *argv0) {
     return 2;
 }
 
-// Paths for a copied folder (tools/package_build.py). Per path: XCX_EXEFS, XCX_ROMFS, XCX_PROFILE_DIR, else the
-// folder next to xcx.exe (exefs, romfs, profile) if it exists, else the path baked in at build time. A relative
-// value is relative to xcx.exe's folder. A build copied to another machine can name a drive that machine lacks: a
-// profile folder that cannot be made at the baked path goes next to xcx.exe instead.
+// Paths for a moved or copied folder (a Setup install moved to another drive, tools/package_build.py). Per path:
+// XCX_EXEFS, XCX_ROMFS, XCX_PROFILE_DIR (environment or xcx.ini), else the folder next to xcx.exe (exefs, romfs,
+// profile) if it exists, else the path baked in at build time. A relative value is relative to xcx.exe's folder. The
+// Setup puts profile/ next to xcx.exe, so its saves follow the folder wherever it goes. A build copied to another
+// machine can name a drive that machine lacks: a profile folder that cannot be made at the baked path goes next to
+// xcx.exe instead.
 static char pp_exefs[PLAT_PATH_MAX * 2], pp_romfs[PLAT_PATH_MAX * 2], pp_profile[PLAT_PATH_MAX * 2];
 
 static const char *portable_path(const char *dir, const char *var, const char *sub, const char *must, char *out, size_t cap,
@@ -766,6 +768,7 @@ static const char *portable_path(const char *dir, const char *var, const char *s
     }
     char probe[PLAT_PATH_MAX * 3];
     snprintf(out, cap, "%s/%s", dir, sub);
+    if (!must) return plat_dir_exists(out) ? out : fallback;   // the folder itself (profile: may still be empty)
     snprintf(probe, sizeof probe, "%s/%s", out, must);
     return plat_file_exists(probe) ? out : fallback;
 }
@@ -778,16 +781,20 @@ static void portable_paths(RtConfig *c) {
     *cut = 0;
     c->exefs = portable_path(exe, "XCX_EXEFS", "exefs", "main.npdm", pp_exefs, sizeof pp_exefs, c->exefs);
     c->romfs = portable_path(exe, "XCX_ROMFS", "romfs", "romfs.bin", pp_romfs, sizeof pp_romfs, c->romfs);
-    c->profile = portable_path(exe, "XCX_PROFILE_DIR", "profile", ".", pp_profile, sizeof pp_profile, c->profile);
+    c->profile = portable_path(exe, "XCX_PROFILE_DIR", "profile", NULL, pp_profile, sizeof pp_profile, c->profile);
 }
 
 // After the command line: a path given there or in XCX_PROFILE_DIR is the player's own and stays as it is.
+// The folder in use goes to the log, so a report of missing saves shows where the game looked (issue #247).
 static void profile_fallback(RtConfig *c) {
-    if (c->profile != rt_default_profile || !*pp_profile) return;
-    plat_file_mkdir_p(c->profile);
-    if (plat_dir_exists(c->profile)) return;
-    rt_log("cfg: cannot use the profile folder %s: using %s", c->profile, pp_profile);
-    c->profile = pp_profile;
+    if (c->profile == rt_default_profile && *pp_profile) {
+        plat_file_mkdir_p(c->profile);
+        if (!plat_dir_exists(c->profile)) {
+            rt_log("cfg: cannot use the profile folder %s: using %s", c->profile, pp_profile);
+            c->profile = pp_profile;
+        }
+    }
+    rt_log("cfg: profile folder %s", c->profile);
 }
 
 int main(int argc, char **argv) {

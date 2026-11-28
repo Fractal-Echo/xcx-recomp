@@ -27,7 +27,8 @@ The install folder (`main.c` `portable_paths()` reads this layout; it stays port
   nvngx_dlss.dll                 NVIDIA DLSS, downloaded by the setup's DLSS step when the player keeps it ticked
   xcx.ini                       language; the other keys as commented defaults (xcx.ini.example)
   exefs/, romfs/                 extracted from the player's files
-  profile/                       saves
+  profile/                       saves; xcx.exe takes the profile/ next to it before the path baked in at
+                                 build time, so a moved folder keeps its saves (issue #247)
   logs/                          xcx.log of the last run, xcx.1.log to xcx.4.log of the runs before it
   shader and pipeline caches     prepared by the setup
   xcx-install.json              what built this folder: release version, input hashes, finished steps
