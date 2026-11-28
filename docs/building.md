@@ -146,7 +146,8 @@ are optimised for size.
 The runtime builds and runs on x86-64 Linux with a window, input and menu on SDL3 (`*_sdl.c`) in place of the Win32
 files (`*_win.c`); `runtime/platform/linux.c` implements `platform.h`. Status: the selftest and the probes pass; 1.2.1
 plays at 60 fps on RADV (RX 7800 XT) and NVIDIA (RTX 3060); 1.4.3 builds, probes and plays on RADV (RX 6600, and the
-Vega 7 of a Ryzen 5 4600G at about 34 fps). Long play sessions and the Steam Deck itself are not verified yet.
+Vega 7 of a Ryzen 5 4600G at about 34 fps). On a Steam Deck OLED it plays and holds 25-minute sessions
+([steam-deck.md](steam-deck.md)).
 
 Requirements:
 
