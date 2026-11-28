@@ -415,7 +415,6 @@ static void load_manifests(const char *list) {
     for (char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save))
         if (*line != '#') read_manifest(line);
     free(copy);
-    romfs_mods_watch_scene(nmods > 0);
 }
 
 static void init_once(void) {

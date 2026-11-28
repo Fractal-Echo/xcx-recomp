@@ -178,6 +178,10 @@ int mem_frozen(uint64_t a);                                // the 2 MiB region o
                                                            // since its freeze
 void mem_thaw(uint64_t a, uint64_t n);                     // makes the frozen regions over [a, a+n) writable again;
                                                            // before a kernel write (file read) into guest memory
+uint32_t mem_unmapped(uint64_t a, uint64_t n, uint32_t *seen);
+                                                           // 1 when pages of [a, a+n) were decommitted (heap shrink,
+                                                           // UnmapPhysicalMemory, stack moves) or made read-only or
+                                                           // no-access since *seen (0: never asked), then *seen = now
 void mem_freeze_stats(uint64_t *frozen, uint64_t *freezes, uint64_t *fault_thaws, uint64_t *other_thaws);
                                                            // regions frozen now; freezes and thaws since the last call
 // Copy-on-write snapshots (memory.c, "copy-on-write blocks"): the async replay reads guest memory as of a submission.
@@ -322,6 +326,12 @@ int frame_step_realtime(void);                             // the real-time step
 int frame_rate_paced(void);                                // XCX: the game runs at the frame limit (frame_rate.c)
 uint64_t frame_step_cap_ns(void);                          // with the real-time step: the shortest frame in ns
 double frame_step_limit_hz(void);                         // the frame rate the limit gives (overlay); 0 unknown
+// Restarts the game (the F1 Mods tab's Restart now): starts a copy that waits for this process to end, then closes
+// the window as Quit game does. 0 when the copy could not be started (nothing is closed then). Runs once: later
+// calls do nothing and return 1.
+int rt_restart_game(void);
+// 1 once rt_restart_game has started the copy (the Restart buttons are disabled from then on).
+int rt_restart_started(void);
 int64_t frame_step_world_us(void);                         // game time since the loaded save's first frame, -1 before
                                                            // (XCX_FPS_LIMIT, live)
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
@@ -337,6 +347,13 @@ int rt_knob_n(const char *name, int def);
 #define RT_KNOB_ON(mode) ((mode) == 2 ? rt_ab() : (mode))
 void frame_step_present(uint64_t display_ns, int interval); // nvnQueuePresentTexture: the frame's display time and
                                                            // present interval (60 Hz ticks)
+// ---- day length (day_length.c): XCX_DAY_LENGTH, the game clock's speed
+void rt_day_length_update(void);                           // every present
+int rt_day_length_state(void);                             // 0 not this game build, 2 the clock didn't read as one, 1 on
+double rt_day_length_hours(void);                          // the time of day in hours [0, 24), -1 without the clock
+void rt_dawn_dusk_init(void);                              // after rt_patches_init: its four sets off, page neutral
+void rt_dawn_dusk_update(void);                            // every present: Dawn and dusk, Night darkness (dawn_dusk.c)
+
 // ---- boot (boot.c, main.c)
 typedef struct { const char *exefs, *romfs, *profile; int boot; double seconds; const char *shot, *gpu; } RtConfig;
                                                            // romfs: directory with romfs.bin and index.json;

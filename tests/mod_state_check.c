@@ -114,7 +114,6 @@ uint32_t romfs_mods_generation(void) {
     free(t);
     return h;
 }
-void romfs_mods_watch_scene(int on) { (void)on; }
 static int at_title = 1;
 static uint32_t world_loads;
 int romfs_mods_at_title(void) { return at_title; }
