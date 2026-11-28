@@ -44,6 +44,8 @@ TESTS = [
     (['tests/diff/simd.py'], BOTH, [], 'the FP/SIMD encoding space against Unicorn'),
     (['tools/prepare_lua.py'], BOTH, [], 'deps/lua against its pins, and the patched copy'),
     (['tests/mods/check.py'], LINUX, [], 'the Lua mod runtime, packages and settings'),
+    (['tests/providers/check.py'], LINUX, [r'native release gate'], 'native mod providers and their loader'),
+    (['tests/actions/check.py'], LINUX, [r'native release gate'], 'the mod service ABI and Lua dispatch'),
     (['tests/menu/check.py'], BOTH, [], 'Lua menu registration'),
     (['tests/menu/check_docs.py'], BOTH, [], "the mod author guides' links and example"),
     (['tests/menu/test_validation.py', '-v'], BOTH, [], 'menu validation rejections'),
@@ -66,8 +68,8 @@ LEFT_OUT = [
     # Fail on the runners with master as it is; each goes back in with its fix.
     ('tests/worktree_test.py', BOTH, "fails on master: its scratch repository's .gitignore "
      "lacks CLAUDE.local.md, which tools/worktree.py now links, and on Linux it expects junctions"),
-    ('tests/excl_mt.py', BOTH, 'fails on master: the ABA cases see stx succeed (status 0, want 1) at widths 32, 64 '
-     'and 128'),
+    ('tests/excl_mt.py', BOTH, "fails on master: its ABA cases expect stx to fail after another thread wrote X->Y->X; "
+     "runtime/cpu.h's monitor is a compare-and-swap of the loaded value, which by design can't see that"),
     ('tests/release/test_*.py', BOTH, "fails on master: test_mod_packaging's fake context lacks the tools field "
      "installer/steps.py's Lift.key reads"),
     ('tests/appendage_glyph_test.py', BOTH, 'fails on master: the glyph art it regenerates (Pillow 12.3.0) differs '
@@ -76,17 +78,26 @@ LEFT_OUT = [
      'shader_list, which Layout no longer takes'),
     ('tests/mods/check.py', WINDOWS, "tests/mods/settings_test.c and settings_io.c use POSIX calls (openat, fstatat, "
      'fsync)'),
-    ('tests/providers/check.py', BOTH, 'fails on master: on Windows test_timeout_retains_live_state, on Linux 14 of '
-     'its 22 loader cases (the ABI probe stops at its line 13)'),
-    ('tests/actions/check.py', BOTH, 'fails on master: on Windows two delayed-intent cases see "Incompatible API: this '
-     'host requires api=1", on Linux all 20 of its cases'),
+    ('tests/providers/check.py', WINDOWS, 'timing: test_timeout_retains_live_state needs a 100 ms stop deadline to '
+     'expire, which on the hosted runner it does not'),
+    ('tests/actions/check.py', WINDOWS, 'timing: two delayed-intent cases miss their result on the hosted runner'),
 ]
+
+# Variables a test's environment goes without. The native mod loader refuses to load providers while LD_LIBRARY_PATH,
+# LD_PRELOAD or LD_AUDIT is set (runtime/mod_provider_platform.c mod_provider_environment), and actions/setup-python
+# sets LD_LIBRARY_PATH on Linux.
+UNSET = {
+    'tests/providers/check.py': ['LD_LIBRARY_PATH'],
+    'tests/actions/check.py': ['LD_LIBRARY_PATH'],
+}
 
 SKIP = re.compile(r"(?:\.\.\. skipped|^skipped) '(.*)'$", re.M)
 
 
 def run(cmd, timeout):
     env = dict(os.environ, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
+    for name in UNSET.get(cmd[0], ()):
+        env.pop(name, None)
     start = time.monotonic()
     try:
         r = subprocess.run([sys.executable, *cmd], cwd=ROOT, env=env, capture_output=True, text=True,
