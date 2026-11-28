@@ -654,12 +654,11 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_RUMBLE_TRIGGERS] = "Вибрация триггеров (Xbox)",
     [UI_MENU_RUMBLE_TRIGGERS_DESC] = "Вибрация и в триггерах контроллера Xbox.",
     [UI_MENU_PAD_LAYOUT] = "Кнопка подтверждения",
-    [UI_MENU_PAD_LAYOUT_DESC] = "Какая кнопка подтверждает (A в игре) и какая отменяет.\n"
-                                "Правая: по положению, как на Switch (как в оригинале). На контроллере Xbox правая "
-                                "кнопка — B, поэтому подсказки показывают B для подтверждения, как в XC3 recomp.\n"
-                                "Нижняя: по надписи: A на Xbox, крест на PlayStation. Подтверждение и отмена "
-                                "меняются местами.\n"
-                                "Автоматически: правая на контроллерах Nintendo, нижняя на остальных (по умолчанию).",
+    // under 432 bytes of UTF-8: desc_set's 512-byte pane also holds the "set by environment variable" note
+    [UI_MENU_PAD_LAYOUT_DESC] = "Какая кнопка подтверждает (A в игре).\n"
+                                "Правая: по положению, как на Switch и в XC3 recomp; на Xbox это B.\n"
+                                "Нижняя: по надписи: A на Xbox, крест на PlayStation.\n"
+                                "Автоматически: правая для Nintendo, иначе нижняя (по умолчанию).",
     [UI_MENU_PAD_LAYOUT_AUTO] = "Автоматически", [UI_MENU_PAD_LAYOUT_NINTENDO] = "Правая",
     [UI_MENU_PAD_LAYOUT_XBOX] = "Нижняя", [UI_MENU_PAD_LAYOUT_IN_USE] = "сейчас: %s",
     [UI_MENU_MOUSE_SENS] = "Чувствительность мыши",
