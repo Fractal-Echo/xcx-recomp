@@ -1869,6 +1869,13 @@ static struct { int on, valid; VkPipeState s; const VkPipeInfo *info; } PM = {-1
 #define PMT_N 1024
 static struct { int valid; VkPipeState s; const VkPipeInfo *info; } PMT[PMT_N];
 
+// The memos hold the pipeline found for a state under the layout mode at the time (vk_pipeline.c P.indep), which the
+// state does not record: vk_pipeline_set_indep forgets them when the mode changes.
+void vk_exec_draw_forget_pipelines(void) {
+    PM.valid = 0;
+    for (int i = 0; i < PMT_N; i++) PMT[i].valid = 0;
+}
+
 static uint32_t pmt_idx(const VkPipeState *s) {
     uint64_t ds, bl;
     memcpy(&ds, &s->ds, 8), memcpy(&bl, &s->blend[0], 8);
