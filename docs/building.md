@@ -101,7 +101,8 @@ From the repository root, in PowerShell. Every step that depends on the game ver
    ```
 
    Without this step objects appear late the first time they come into view, while their shaders are translated in
-   play; with the seed written but not run (`--no-run`), the game translates it in the background at its next start.
+   play; with the seed written but not run (`--no-run`), the game translates it in the background at its next start
+   ([shaders.md](shaders.md)).
    The AMD driver keeps its pipeline cache per exe path and holds a limited amount: preparing another build folder can
    evict this one's. `xcx.exe --warm-shaders` rebuilds it from the shader cache.
 

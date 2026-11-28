@@ -505,7 +505,7 @@ def inventory(romfs, exefs):
               flush=True)
         # The game's own model, map and effect shaders: what play draws with, so they count as startup shaders.
         add('ard', ARCHIVE[1], ((key, *v) for key, v in found.items()), True)
-    aoc = romfs.parent / 'aoc'   # the setup's add-on content, beside romfs/ in the install folder
+    aoc = romfs.parent / 'aoc'   # the add-on content, beside romfs/ in the install folder
     if aoc.is_dir():
         found, counts = aoc_shaders(aoc)
         print(f'aoc: {len(found)} unique programs; ' + ', '.join(f'{k} {v}' for k, v in sorted(counts.items())), flush=True)
