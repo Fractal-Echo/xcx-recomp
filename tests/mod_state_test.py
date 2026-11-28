@@ -362,10 +362,6 @@ class ModState(unittest.TestCase):
         self.assertEqual(self.state()['mods']['isle']['flags'], {'seen': 7})
 
 
-if __name__ == '__main__':
-    sys.exit(unittest.main())
-
-
 @unittest.skipUnless(clang(), 'needs clang (MSYS2 UCRT64)')
 class RuntimeValues(ModState):
     """Runtime values and features (mod_state.h): a built-in feature shipped as an opt-in mod."""
@@ -428,3 +424,7 @@ class RuntimeValues(ModState):
 for _name in [n for n in dir(ModState) if n.startswith('test_')]:
     if _name not in RuntimeValues.__dict__:
         setattr(RuntimeValues, _name, None)
+
+
+if __name__ == '__main__':
+    sys.exit(unittest.main())
