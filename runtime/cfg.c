@@ -31,13 +31,13 @@ static int save_ok = 1;                         // the last cfg_save_to wrote (o
 // settings alone from dawn_dusk.c rt_dawn_dusk_init on), without the prefix. A file key outside this list is
 // logged as unknown. A new variable goes here too, or its ini key logs a harmless "unknown key" line.
 static const char *const known[] = {
-    "AB", "ACQUIRE_WAIT", "ANISO", "APP_POOL", "ASSUME_FOCUS", "ASTC", "ASTC_TIME", "ASYNC_PREEMPT", "AUDIO", "AUDIO_OFF",
+    "AB", "ACQUIRE_WAIT", "ANISO", "AO", "APP_POOL", "ASSUME_FOCUS", "ASTC", "ASTC_TIME", "ASYNC_PREEMPT", "AUDIO", "AUDIO_OFF",
     "AUDIO_PREFILL_MS",
     "BACKGROUND_WINDOW", "BIND_A", "BIND_B", "BIND_DOWN", "BIND_L", "BIND_LCLICK", "BIND_LEFT", "BIND_LSTICK_DOWN", "BIND_LSTICK_LEFT",
     "BIND_LSTICK_RIGHT", "BIND_LSTICK_UP", "BIND_MINUS",
     "BIND_PLUS", "BIND_R", "BIND_RCLICK", "BIND_RIGHT", "BIND_RSTICK_DOWN", "BIND_RSTICK_LEFT", "BIND_RSTICK_RIGHT", "BIND_RSTICK_UP",
     "BIND_SKIP", "BIND_STATS", "BIND_UP", "BIND_X", "BIND_Y",
-    "BIND_ZL", "BIND_ZR", "BLOCK_VIEWS_3D", "BRIGHTNESS", "BUG_REPORT_TEST", "CHEATS", "CLOTH_REALTIME", "CORE_DIAG", "CRASH_TEST", "CRIT", "CRIT_OUT", "CROWD_DISTANCE", "CROWD_PATCH", "CUTSCENE_30", "DARK_NIGHTS", "DAWN_DUSK", "DAY_LENGTH", "DESC_TEMPLATE", "DEVICE_PROFILE", "DLSS_JITTER", "DLSS_MASK", "DLSS_MASK_PX", "DLSS_MIPBIAS", "DLSS_MV", "DLSS_MVDEBUG", "DLSS_OBJMV", "DLSS_PRESET", "DUMP", "DUMP_BUF", "DUMP_DIR", "DUMP_LOG", "DUMP_ONLY", "DYN_DELTA",
+    "BIND_ZL", "BIND_ZR", "BLOCK_VIEWS_3D", "BLOOM", "BOKEH", "BOKEH_CLOUDS", "BOKEH_SKY", "BRIGHTNESS", "BUG_REPORT_TEST", "CHEATS", "CLOTH_REALTIME", "CORE_DIAG", "CRASH_TEST", "CRIT", "CRIT_OUT", "CROWD_DISTANCE", "CROWD_PATCH", "CUTSCENE_30", "DARK_NIGHTS", "DAWN_DUSK", "DAY_LENGTH", "DESC_TEMPLATE", "DEVICE_PROFILE", "DLSS_JITTER", "DLSS_MASK", "DLSS_MASK_PX", "DLSS_MIPBIAS", "DLSS_MV", "DLSS_MVDEBUG", "DLSS_OBJMV", "DLSS_PRESET", "DUMP", "DUMP_BUF", "DUMP_DIR", "DUMP_LOG", "DUMP_ONLY", "DYN_DELTA",
     "EXEFS", "FAST_CORES", "FEEDBACK", "FIX_C0", "FIX_ZERO", "FLIGHT", "FLIGHT_AT", "FLIGHT_DIR", "FLIGHT_FRAMES", "FLIGHT_SPIKE_MS",
     "FLIGHT_THUMBS", "FPS60", "FPS_LIMIT", "FREEZE_IDLE", "FREE_CORES", "FULLSCREEN", "GATHER_BIAS", "GPL", "GPL_DRAW_BUILD", "GPU",
     "GPU_INDEX", "GPU_NAME", "GRASS_DISTANCE", "GRASS_PATCH", "GRASS_POOL", "HDR", "HDR_GAME_NITS", "HDR_HUE", "HDR_PEAK_NITS", "HDR_UI_NITS", "HIGHFPS_FIX", "INPUT", "INPUT_RECORD", "INPUT_SCRIPT", "LANG", "LIB_PREBUILD",
@@ -45,7 +45,7 @@ static const char *const known[] = {
     "MENU_TEST_DIR", "MENU_TEST_SET", "MINIMAL_LAYOUT", "MIRROR_COW", "MIRROR_COW_BLOCK", "MIRROR_COW_MIB", "MIRROR_GAP", "MIRROR_SNAPSHOT", "MOTION", "MOUSE_SENS", "MOVIE_HOST", "MOVIE_PACE",
     "MVOBJ_ALL", "MVOBJ_BANKS", "MVOBJ_CAMCUR", "MVOBJ_EQUAL", "MVOBJ_EXACT", "MVOBJ_EXEC", "MVOBJ_NOC4", "MVOBJ_ONLY", "MVOBJ_PALCUR", "MVOBJ_PALETTE", "MVOBJ_TIMES", "MVPREV_CHECK", "MVPREV_GROW", "MVPREV_SKIP", "MVPREV_TRUST", "MV_CHECK", "MV_SURVEY", "NAN_MINMAX", "OBJECT_LOD_MODE", "OBJECT_LOD_RANGE", "ONE_PER_CORE", "OPERATION_MODE", "OUTPUT_RES", "GLYPH_STYLE", "GLYPH_APPEARANCE", "PAD_LAYOUT", "PATCH_OUTPUT", "PATCH_SCENE", "PAUSE_IN_BACKGROUND", "PERF_OVERLAY", "PERF_SLOW_MS", "PHYS_GRACE_MS", "PICTURE_FIT", "PIPELINE_CACHE", "PIPE_MEMO", "PIPE_PREBUILD", "PIPE_SKIP", "PIPE_SYNC", "PIPE_WAIT", "PRESENT_WAIT",
     "PREWARM_XLATE", "PROBE_MOVIE", "PROBE_MOVIE_SHOT", "PROFILE", "PROFILE_CHAINS", "PROFILE_DIR", "PROFILE_FRAMES",
-    "PROFILE_MAIN", "PROFILE_RENDER", "PROFILE_REPLAY", "PUSH_SKIP", "PUSH_STAGE", "RDOC", "RDOC_DIR", "RDOC_DLL", "REALTIME", "REC_END", "REEXEC",
+    "PROFILE_MAIN", "PROFILE_RENDER", "PROFILE_REPLAY", "PUSH_SKIP", "PUSH_STAGE", "RAIN_DROPLETS", "RDOC", "RDOC_DIR", "RDOC_DLL", "REALTIME", "REC_END", "REEXEC",
     "RENDER_SCALE", "REPLAY_ASYNC", "RES_BUFFER",
     "REPLAY_CHECK", "RESOLVE_CHECK", "ROMFS", "ROMFS_INDEX", "ROMFS_MMAP", "ROMFS_MODS", "ROMFS_PATCHES",
     "ROMFS_PROOF_DIR", "ROMFS_VERIFY", "RUMBLE", "RUMBLE_CURVE", "RUMBLE_STRENGTH", "RUMBLE_TRIGGERS", "SHADER_CACHE",
@@ -71,7 +71,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"OPERATION_MODE", "graphics"}, {"RENDER_SCALE", "graphics"}, {"UPSCALER", "graphics"}, {"SHARPNESS", "graphics"},
     {"ANISO", "graphics"},
     {"GRASS_DISTANCE", "graphics"}, {"CROWD_DISTANCE", "graphics"}, {"OBJECT_LOD_RANGE", "graphics"},
-    {"OBJECT_LOD_MODE", "graphics"},
+    {"OBJECT_LOD_MODE", "graphics"}, {"AO", "graphics"}, {"BLOOM", "graphics"}, {"RAIN_DROPLETS", "graphics"},
+    {"BOKEH", "graphics"}, {"BOKEH_SKY", "graphics"}, {"BOKEH_CLOUDS", "graphics"},
     {"CHEATS", "game"}, {"LANG", "game"}, {"MENU_LANG", "game"},
     {"DAY_LENGTH", "game"}, {"DAWN_DUSK", "game"}, {"DARK_NIGHTS", "game"},
     {"VOLUME", "audio"}, {"VOICE_LANG", "audio"}, {"PAUSE_IN_BACKGROUND", "audio"},
@@ -114,7 +115,12 @@ static const CfgMeta metas[] = {
     {"GRASS_DISTANCE", "1", "1|1.5|2|3", LIVE},
     {"OBJECT_LOD_RANGE", "0", "0|10|20|30|50|75|100|150|200|300|500|750|1000", LIVE},
     {"OBJECT_LOD_MODE", "auto", "auto|fixed", LIVE},
-    {"CROWD_DISTANCE", "1", "1|1.5|2|3|4", LIVE},
+    {"CROWD_DISTANCE", "1", "1|1.5|2|3|4", LIVE}, {"RAIN_DROPLETS", "1", "0|1", LIVE},
+    {"AO", "original", "original|light|medium|strong", LIVE},   // vk_ao.c: ambient occlusion
+    {"BLOOM", "original", "off|soft|original|strong|intense", LIVE},   // vk_exec_draw.c bloom_scale; by amount
+    {"BOKEH", "off", "off|horizon|vista|portrait", LIVE},   // vk_bokeh.c: far depth of field
+    {"BOKEH_SKY", "0", "0|1", LIVE},                    // vk_bokeh.c: 1 = the sky blurs too (default: it stays sharp)
+    {"BOKEH_CLOUDS", "0", "0|1", LIVE},                 // vk_bokeh.c: 1 = the clouds blur too (default: they stay sharp)
     // HDR output (vk_hdr.c): on at start (the tonemap shader is swapped as shaders load); the nits apply at once
     {"HDR", "0", "0|1", RESTART}, {"HDR_PEAK_NITS", "1000", "400..10000", LIVE}, {"HDR_GAME_NITS", "203", "80..500", LIVE},
     {"HDR_UI_NITS", "203", "80..500", LIVE}, {"HDR_HUE", "50", "0..100", LIVE},

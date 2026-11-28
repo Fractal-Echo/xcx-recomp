@@ -49,7 +49,7 @@ To update, run a newer `XCX-Setup.exe` on the same folder; saves and settings ar
 
 Game settings explained: [World detail](docs/world-detail.md) (grass, object detail and crowd distance).
 
-Game settings explained: [Day and night](docs/day-and-night.md) (day length, dawn and dusk, night darkness).
+Game settings explained: [Day and night](docs/day-and-night.md) (day length, dawn and dusk, night darkness), [Effects](docs/effects.md) (ambient occlusion, bloom, camera rain droplets, depth of field).
 
 ## Credits
 
