@@ -7,7 +7,8 @@ game needs them.
 
 ## The seed
 
-`tools/prepare_shaders.py` writes the seed beside `xcx.exe`: `seed-programs.bin` (each shader's control block and
+`tools/prepare_shaders.py` writes the seed beside `xcx.exe` (XCX Setup runs it in its Prepare step, by the player's
+choice: [installer.md](installer.md)): `seed-programs.bin` (each shader's control block and
 code) and `seed-answers.bin` (what the translator asks about each one). It takes the shaders from the census,
 `tools/shader_census.py`, which reads the game's data archive (`sts.arh` index, `sts.ard` data) and the add-on
 content (`aoc/<index>/`, an archive pair or loose files):
@@ -34,9 +35,9 @@ from the folder of `xcx.exe`), else `shader-cache` beside `xcx.exe`.
 
 ## In the background while the game runs
 
-At start, after the prewarm, when the seed is there and `shader-prepared.bin` is not current, the game prepares the
-seed on a few threads of its own while it runs, and shows "Preparing shaders: N%" in the top left corner. Not
-current means: never prepared, the `.id` names another translator identity (another translator, or a graphics card
+At start, after the prewarm, when the seed is there (the setup's choice "Prepare while I play", or a preparation
+that failed) and `shader-prepared.bin` is not current, the game prepares the seed on a few threads of its own while
+it runs, and shows "Preparing shaders: N%" in the top left corner. Not current means: never prepared, the `.id` names another translator identity (another translator, or a graphics card
 whose answers differ), or the cache's translations are gone (of up to 64 records sampled across the list, first and
 last included, half or more without their stored inputs in the cache's `in/` folder).
 
