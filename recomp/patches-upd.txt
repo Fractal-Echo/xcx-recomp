@@ -267,6 +267,40 @@ site xcx60 main 3f4f88 1e203821 1e203821 52a85689 1e270123 1e20c024 7ea3e484 0e6
 # in the rest of main+0x2b9658's function, and s0-s1 are free at both: the functions return without reading them.
 site xcx60 main 2b9608 1100f008 @page:x8 bd404d01 1100f008 1e220100 1e211800 1e200008
 site xcx60 main 2b969c 11000508 @page:x10 bd404d41 11000508 1e220100 1e211800 1e200008
+# Model dynamics (#262: weapons on the back, and other swinging parts, bounced fast above 30 fps). The dynamics solver
+# main+0x26e280 advances a model's swinging parts by the time it is handed in s0. Two callers hand it a 30 fps frame:
+# an actor component's update (main+0x1afb68, from the virtual main+0x18da60) passes its step, one per frame, times
+# 1/30 s (main+0x1affb4), and a model's update (main+0x114ff4) steps each of its up to ten dynamics by a fixed 1/30 s
+# whenever its step is not 0 (main+0x1155f8). Each 1/30 is the patch page's +0x78 instead, 1 / the frame rate shown
+# (1/30 s in a 30 fps cutscene, where +0x40 is 1/60 s with two vsyncs a frame). x8 only builds the constant at each.
+site xcx60 main 1affb8 72a7a108 @page:x8 b9407908
+site xcx60 main 115600 72a7a108 @page:x8 b9407908
+site xcx60 main 11562c 72a7a108 @page:x8 b9407908
+site xcx60 main 115658 72a7a108 @page:x8 b9407908
+site xcx60 main 115684 72a7a108 @page:x8 b9407908
+site xcx60 main 1156b0 72a7a108 @page:x8 b9407908
+site xcx60 main 1156dc 72a7a108 @page:x8 b9407908
+site xcx60 main 115708 72a7a108 @page:x8 b9407908
+site xcx60 main 115734 72a7a108 @page:x8 b9407908
+site xcx60 main 115760 72a7a108 @page:x8 b9407908
+site xcx60 main 115790 72a7a108 @page:x8 b9407908
+# Menu value tweens (#263: the AM Terminal's level bar filled almost at once above 30 fps). Menus animate a gauge or a
+# number with a small record {value, from, to, time, duration, running}: each update adds a fixed 1/30 s to the time,
+# eases time / duration and stores from + (to - from) * eased as the value, then stops at the duration (main+0x8d1fb4
+# feeds the result to the gauge setter main+0x9152c4). The menus inline it in eleven places, so the bars filled 4 times
+# as fast at 120 fps. Each 1/30 is the patch page's +0x78 instead, 1 / the frame rate shown, the step the UI root takes
+# (#107). x8 only builds the constant at each.
+site xcx60 main 619bac 72a7a108 @page:x8 b9407908
+site xcx60 main 68f90c 72a7a108 @page:x8 b9407908
+site xcx60 main 7149c0 72a7a108 @page:x8 b9407908
+site xcx60 main 741f00 72a7a108 @page:x8 b9407908
+site xcx60 main 7bf9d4 72a7a108 @page:x8 b9407908
+site xcx60 main 7e28c4 72a7a108 @page:x8 b9407908
+site xcx60 main 89c72c 72a7a108 @page:x8 b9407908
+site xcx60 main 89c778 72a7a108 @page:x8 b9407908
+site xcx60 main 8c439c 72a7a108 @page:x8 b9407908
+site xcx60 main 8d1fb8 72a7a108 @page:x8 b9407908
+site xcx60 main 8f4538 72a7a108 @page:x8 b9407908
 
 # The HUD's text windows (#116: the yellow tips at the lower left, among others): opening one (main+0x5d870c,
 # main+0x5d8ebc, main+0x5d966c) stores its data row's DispTime column, a count of 30 fps frames, at +0x2a of the window,
