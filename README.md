@@ -79,4 +79,6 @@ XCX Recomp is an independent, non-commercial fan project, not affiliated with or
 
 [docs/building.md](docs/building.md) lists the toolchain and the steps. Everything the build writes stays under `build\` and `generated\`, which git ignores; run `tools/check_content.py` before a commit. Testers: [docs/tester-guide.md](docs/tester-guide.md).
 
+To try a branch in a game you installed with XCX-Setup, without the toolchain: clone the repository, check out the branch and run `<XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install`. The first build takes a few minutes; after a change, a rebuild takes seconds ([docs/building.md](docs/building.md#dev-builds-in-one-command), "Dev builds in one command").
+
 Most of the code and documentation is written by AI coding agents (Claude Code) under the maintainer's direction; the maintainer plays every build and decides what is merged. [AGENTS.md](AGENTS.md) holds the rules they work under.

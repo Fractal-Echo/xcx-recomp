@@ -41,3 +41,5 @@ Use the issue form. Include the port version and game update from the title line
 
 - Code, comments, commit messages and documentation are in English.
 - Generated code is never edited by hand: change the generator.
+- Build and try a change with `tools/dev_build.py`: one command, and only what changed is rebuilt
+  ([docs/building.md](docs/building.md#dev-builds-in-one-command), "Dev builds in one command").

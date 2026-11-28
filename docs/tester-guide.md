@@ -13,6 +13,11 @@ from it may be shared.
 
 ## Build
 
+To test a branch in a game you already installed with XCX-Setup, you need no toolchain: check out the branch and run
+`<XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install`
+([building.md](building.md#dev-builds-in-one-command), "Dev builds in one command"). The next run of the setup puts the
+release back. For a build of your own from source:
+
 1. Follow [building.md](building.md): the toolchain, then build steps 1-6 (Python environments, `config.local.toml`
    with your own paths, extraction, the shader translator, lifting and linking, shader preparation). The result is
    `build\<ver>\xcx.exe`, with `<ver>` the game version you built (`v143` or `v121`).

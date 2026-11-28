@@ -4,7 +4,8 @@ Windows 10 or later, an x86-64 CPU with AVX2, and a GPU with Vulkan 1.3 and `VK_
 60 GB for the work folder. Extraction wants about 55 GB free while it runs and keeps about 35 GB afterwards.
 
 Players who only want to play can use the [installer](installer.md) instead: it builds the game on their machine
-without this toolchain.
+without this toolchain. To build a branch into a game the installer made, none of the toolchain below is needed either:
+git, the XCX-Setup folder and `tools/dev_build.py` are enough ([Dev builds in one command](#dev-builds-in-one-command)).
 
 ## Toolchain
 
@@ -110,6 +111,60 @@ From the repository root, in PowerShell. Every step that depends on the game ver
 Settings live in `xcx.ini` next to `xcx.exe` ([xcx.ini.example](../xcx.ini.example) lists them). Saves go to
 `build\profile` for `v121` and `build\profile-<ver>` for other versions (`build_game.py --profile` changes it); a `profile` folder next to `xcx.exe`, `XCX_PROFILE_DIR` in `xcx.ini` or the environment, or `--profile` on
 the command line takes precedence, in that order from weakest to strongest).
+
+### Dev builds in one command
+
+`tools/dev_build.py` runs the lift and the compile in one go and keeps their output between runs, so a second run does
+only what changed: it skips the lift when its inputs and its output are what the last run recorded (and where gen.py
+has `--emit-cache`, a changed patch emits only its chunks again), and Ninja recompiles only the changed C. Each build
+writes `xcx-build.json` beside the exe: commit, branch, changed and new source files, build time, the exe's SHA-256.
+One build at a time per work folder; a second one waits.
+
+- **From a dev checkout**, step 5 for 2.0.0 in one command. It lifts `build\extracted\upd\exefs` (which
+  `tools\extract_xcx.py` writes) into `generated\upd` and builds `build\upd\xcx.exe` with MSYS2's clang, without an
+  execution profile:
+
+  ```powershell
+  .venv\Scripts\python tools\dev_build.py
+  ```
+
+- **Against a game folder the [installer](installer.md) made**, it builds what the installer's Lift and Compile steps
+  build there: the built-in and the mods' code cheats as patch sets (when they fail, it builds without them and says
+  so), the mod menu hook, the exe's default ExeFS, RomFS and profile in that folder. It compiles `runtime/` from the
+  checkout, where the installer links the release's runtime library. The work folder is
+  `build\dev\<folder name>-<hash>` (`gen`, `build`, `logs`). `--setup` takes llvm-mingw, the link dependencies, Ninja
+  and the DLLs from an unpacked XCX-Setup release folder, and builds with the checkout's execution profile, so a
+  checkout builds with nothing but git and the release; run the script with the release's own Python. `--install`
+  copies `xcx.exe`, `romfs-index.bin`, the cheat status, the DLLs and `xcx-build.json` into the game folder; on Windows
+  it needs `--setup`, the toolchain the folder's DLLs belong to. While that folder's game runs it stops before copying
+  anything, with the build done.
+
+  ```powershell
+  <XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install
+  ```
+
+  The release's shader translator stays in the folder, and a change to a runtime shader needs `tools\build_shaders.py`
+  (MSYS2's `glslc`) first. The setup's record of the install (`xcx-install.json`) is left alone: its exe hash no longer
+  matches, so the next setup run compiles the release's code again (the folder's `xcx-build.json` then still describes
+  the dev build; its `exe_sha256` no longer matches either).
+
+`--force-lift` lifts every chunk even when nothing looks changed, `--cpu x86-64-v2` builds for CPUs without AVX2 (the
+installer picks it by itself), and `--no-pgo` builds without the execution profile. For a cold build, delete
+`generated\upd` and `build\upd` (checkout) or the work folder (`--game`). On Linux the same commands, with
+`.venv/bin/python` and POSIX paths, build `xcx` with the system's clang, lld and Ninja, or with `--setup` the Linux
+release's toolchain and sysroot.
+
+On 2.0.0, on an 8-core and a 16-core CPU (AMD Ryzen 7 7800X3D, Ryzen 9 9950X3D):
+
+| Change | 8 cores | 16 cores |
+|---|---|---|
+| first build | 3.1 min | 2.2 min |
+| nothing changed | 1.3 s | 1.0 s |
+| one runtime file | 1.9 s | 1.6 s |
+| a patch edit, gen.py with `--emit-cache` | 9 s | 8 s |
+| a patch edit, gen.py without it (every chunk is lifted) | 32 s | 23 s |
+
+The first build is also what the installer spends on every change: it deletes its work after each run.
 
 ### Portable folder
 
