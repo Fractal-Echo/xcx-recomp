@@ -40,6 +40,7 @@ uint64_t rt_mod_menu_message(uint64_t view,uint64_t level,uint64_t span,uint64_t
 void rt_load_menu_update(uint64_t menu);   // load_menu.c: the main menu's Data row (Save and Load)
 int rt_load_menu_handler(Cpu *c);
 int rt_load_menu_label(Cpu *c);
+void rt_dev_warp_frame(Cpu *c);         // dev_warp.c: runs a warp XCX_DEV_WARP asked for, on the game thread
 void rt_dispatch(Cpu *c);                 // call function at c->pc
 void rt_spin_gate(Cpu *c, uint64_t head);  // a pass of a spin wait loop (kernel.c, recomp/patches.py `spin`)
 void rt_svc(Cpu *c, uint32_t imm, uint64_t pc);
