@@ -2045,17 +2045,29 @@ static float bloom_scale(void) {
     return scale;
 }
 
+// The copy is as big as the game's binding (u->size; 2.0.0's shader reads c3[0..1], 32 bytes), so a program that
+// reads more of the block still finds the game's values there. A binding without a size copies those 32 bytes, one
+// over the buffer keeps the game's weights.
 static int bloom_copy(VkExec *ex, float scale, VkDescriptorBufferInfo *out) {
-    enum { N = 2 * 16 };   // the shader reads c3[0..1]
-    float c3[8];
-    if (!fs_c3_read(ex, c3, N)) return 0;
+    enum { MIN = 2 * 16 };
+    float c3[128];
+    uint32_t n = ex->ubo[NVN_STAGE_FS][0].size;
+    if (!n) n = MIN;
+    if (n < MIN) return 0;
+    if (n > sizeof c3) {
+        static int big;
+        if (!big) big = 1, rt_log("bloom: a bloom block of %u bytes is over %u: the game's weights", n, (unsigned)sizeof c3);
+        return 0;
+    }
+    if (!fs_c3_read(ex, c3, n)) return 0;
     static int told;
-    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f)", c3[4], c3[5], c3[6]);
+    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f, a %u-byte block)", c3[4], c3[5],
+                                  c3[6], n);
     for (int i = 4; i < 7; i++) c3[i] *= scale;
     VkBuffer b;
     VkDeviceSize o;
-    memcpy(scratch(ex, N, &b, &o), c3, N);
-    *out = (VkDescriptorBufferInfo){b, o, N};
+    memcpy(scratch(ex, n, &b, &o), c3, n);
+    *out = (VkDescriptorBufferInfo){b, o, n};
     return 1;
 }
 
