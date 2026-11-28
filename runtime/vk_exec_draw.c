@@ -1918,6 +1918,12 @@ static uint64_t guest_fnv(const uint8_t *p, uint32_t n) {
 //   whose [7] changes with the hour, and is left as the game's.
 // - Bloom (bloom_copy): the sum of the bloom's three blur levels (into the 640x360 bloom image at 1440p, before the draw
 //   that adds it to the scene).
+// The one rule for whether the Effects rows apply on this game build: only the 2.0.0 update was checked, and a build
+// with any of its world-detail sites is taken for it. The menu greys the rows by it; the draws above also need their
+// programs' hashes, which another build would not match, but the depth of field finds its draws by their targets, so
+// vk_bokeh.c read_setting asks this too.
+int rt_effects_available(void) { return rt_grass_available() || rt_crowd_available() || rt_objlod_available(); }
+
 #define FX_AO_VS 0xabbcb083bd1f3d5full        // the full-screen vertex shader of the occlusion and its blurs
 #define FX_BLOOM_VS 0xa48c2f85eb5c9004ull     // and of the bloom sum
 #define FX_LIGHT_VS 0xb660f8fc9937fa19ull     // and of the lighting volumes, by day

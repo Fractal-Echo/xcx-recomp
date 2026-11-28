@@ -92,6 +92,13 @@ static void read_setting(void) {
     int mode = !strcmp(m, "horizon") ? MODE_HORIZON : !strcmp(m, "vista") ? MODE_VISTA
              : !strcmp(m, "portrait") ? MODE_PORTRAIT
                                                       : MODE_OFF;
+    // The menu greys the row on other game builds (rt_effects_available); an xcx.ini or environment value must not turn
+    // it on there either: only 2.0.0's scene was checked.
+    if (mode && !rt_effects_available()) {
+        static int told;
+        if (!told++) rt_log("bokeh: %s asked for, but this game build is not the 2.0.0 update: off", m);
+        mode = MODE_OFF;
+    }
     int sky = cfg_bool("XCX_BOKEH_SKY");
     if (sky != K.sky) rt_log("bokeh: the sky %s", sky ? "blurs too" : "stays sharp");
     K.sky = sky;
