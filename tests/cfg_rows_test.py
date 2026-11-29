@@ -30,7 +30,7 @@ import cfg_rows  # noqa: E402
 # passes on to one of these (opt_toggle, flight.c env_u, menu.cpp row_sizes, ...) is found from its definition and
 # needs what the function it passes the name to needs (wrappers()).
 NEEDS_ROW = {'cfg_value', 'cfg_int', 'cfg_double', 'cfg_bool', 'cfg_meta'}
-NEEDS_KEY = {'cfg_get', 'cfg_is_set', 'cfg_from_env', 'cfg_set'}
+NEEDS_KEY = {'cfg_get', 'cfg_is_set', 'cfg_from_env', 'cfg_set', 'test_key_set'}   # test_key_set: cfg_get (test_hooks.c)
 # Functions that take an XCX_ name but bypass the settings: the process environment only (child processes, probes).
 ENV_ONLY = {'getenv', 'plat_getenv', 'plat_setenv', 'setenv', 'putenv', '_putenv'}
 # cfg.c is the table's own code; cfg_probe.c tests it, names without rows included.

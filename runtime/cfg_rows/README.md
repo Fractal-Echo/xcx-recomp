@@ -9,6 +9,10 @@ One file per area or feature, so two changes that add settings touch different f
 its own adds its own file (`shadows.inc`, `mod_state.inc`) rather than lines in a shared one; nothing else lists the
 files.
 
+A file named `test_<feature>.inc` holds test hook keys ([docs/testing.md](../../docs/testing.md)): setting any of them
+turns the test hooks on for that run (`runtime/test_hooks.c` collects them from `test_keys_list.h`, which
+`tools/cfg_rows.py` writes beside `cfg_rows_list.h`).
+
 ## Rows
 
 ```c

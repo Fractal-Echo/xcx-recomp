@@ -40,6 +40,7 @@
 #include "sha256.h"
 #include "bug_report.h"
 #include "pii_mask.h"
+#include "test_hooks.h"
 
 #define MAX_MODULES 16
 
@@ -901,6 +902,7 @@ int main(int argc, char **argv) {
     if (cfg.shot && !cfg.seconds) return usage(argv[0]);
     if (cfg.seconds && mode) return usage(argv[0]);
     log_open(!mode);
+    test_hooks_init();   // after the settings and the log: whether any test key is set (test_hooks.h)
     if (!mode) {
         profile_fallback(&cfg);
         cfg.boot = cfg.seconds > 0;   // --seconds starts the game like --boot, with its checkpoints

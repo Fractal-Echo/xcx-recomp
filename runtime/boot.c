@@ -21,6 +21,7 @@
 #include "fs.h"
 #include "gfx.h"
 #include "nvn_api.h"
+#include "test_hooks.h"
 #include "vk.h"
 #include "platform/platform.h"
 
@@ -355,7 +356,7 @@ static void crash_test(uint64_t n) {
 
 // A --seconds run ends at the first present after the world clock (game time since the save's first frame,
 // frame_step_world_us) passed S seconds, so a run covers the same game time at any frame rate; any other frame is
-// counted by the back end only.
+// counted by the back end only. A test plan that ended (test_hooks_frame) ends the run the same way.
 void rt_frame_presented(const tex_t *t, uint64_t n) {
     const RtConfig *cfg = rt_config();
     rt_aniso_update();
@@ -367,8 +368,9 @@ void rt_frame_presented(const tex_t *t, uint64_t n) {
     rt_crowd_update();
     rt_day_length_update();
     rt_dawn_dusk_update();
+    int quit = TEST_HOOKS_ON() && test_hooks_frame(n);   // a test plan that ended asks the run to end here
     int64_t w = cfg->seconds ? frame_step_world_us() : -1;
-    if (w < 0 || (double)w < cfg->seconds * 1e6) return;
+    if (!quit && (w < 0 || (double)w < cfg->seconds * 1e6)) return;
     if (cfg->shot) save_shot(t, cfg->shot);
     GfxStats g = gfx_stats();
     rt_logf("boot: frames %llu presented (nvn calls %llu, distinct %llu, unimplemented %llu, validation errors %llu, "

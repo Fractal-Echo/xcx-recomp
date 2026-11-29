@@ -625,6 +625,15 @@ static char ini_path[1024];
 
 static int find_ini(void) {
     if (ini_path[0]) return 1;
+    // Test hook (test_hooks.h): XCX_INI=<file> reads and writes that file instead, so an unattended test that changes
+    // settings leaves the player's xcx.ini alone. The environment only: it picks the file the other keys come from.
+#ifndef XCX_NO_TEST_HOOKS
+    const char *over = getenv("XCX_INI");
+    if (over && *over && strcmp(over, "0")) {   // set as every test key is (test_hooks.c test_key_set)
+        snprintf(ini_path, sizeof ini_path, "%s", over);
+        return 1;
+    }
+#endif
     char path[1024];
     if (!plat_exe_path(path, sizeof path)) return 0;
     char *cut = plat_last_sep(path);
