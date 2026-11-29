@@ -1042,11 +1042,11 @@ static void tab_controls(float scale) {
     binds_after_page();
 }
 
-// Built-in cheats whose description carries a warning (and their row a mark): they can break a save's progress.
-static UiTextId cheat_warning(const CheatRow &c) {
+// Built-in cheats whose description carries a note of its own.
+static UiTextId cheat_note(const CheatRow &c) {
     if (strcmp(c.source, CHEATS_BUILTIN)) return UI_TEXT_COUNT;
-    // A chest of another colour can take the place of one that holds a mission's key item.
-    if (!strcmp(c.name, "Silver Chests Always") || !strcmp(c.name, "Gold Chests Always")) return UI_CHEATS_CHEST_WARN;
+    // The chest cheats leave a chest alone when its drop row holds a key item (tools/data/cheats, docs/cheats.md).
+    if (!strcmp(c.name, "Silver Chests Always") || !strcmp(c.name, "Gold Chests Always")) return UI_CHEATS_CHEST_NOTE;
     return UI_TEXT_COUNT;
 }
 
@@ -1108,18 +1108,14 @@ static void tab_cheats(float scale) {
             len += snprintf(desc + len, sizeof desc - len, "\n\n%s", c.note);
         if (len > 0 && len < (int)sizeof desc && c.buttons)
             len += snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_BUTTONS), (unsigned)c.buttons);
-        UiTextId warning = cheat_warning(c);
-        char label[600];
-        snprintf(label, sizeof label, "%s", c.name);
-        if (warning != UI_TEXT_COUNT) {
-            if (len > 0 && len < (int)sizeof desc) snprintf(desc + len, sizeof desc - len, "%s", menu_text(warning));
-            snprintf(label, sizeof label, "%s %s", c.name, menu_text(UI_CHEATS_WARNING_MARK));
-        }
+        UiTextId note = cheat_note(c);
+        if (note != UI_TEXT_COUNT && len > 0 && len < (int)sizeof desc)
+            snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
         if (c.state == CHEAT_WRITES_CODE || c.state == CHEAT_UNSUPPORTED) opt_disable_next(UI_CHEATS_NOTE_CODE);
         else if (c.state == CHEAT_NOT_BUILT) opt_disable_next(UI_CHEATS_NOTE_SETUP);
         else if (c.state == CHEAT_MALFORMED) opt_disable_next(UI_CHEATS_NOTE_BAD);
         else if (c.master) opt_disable_next(UI_CHEATS_NOTE_MASTER);
-        if (opt_row_text(id, label, desc, (c.enabled || c.master) && runs) && runs && !c.master)
+        if (opt_row_text(id, c.name, desc, (c.enabled || c.master) && runs) && runs && !c.master)
             cheats_set(i, !c.enabled);
     }
     opt_group(UI_CHEATS_WHERE);
