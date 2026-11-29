@@ -575,8 +575,7 @@ class RecentTest(unittest.TestCase):
             self.assertIsNone(shaders.clear_cache(dest), value)
             self.assertTrue((dest / 'keep.txt').exists() and (dest / f'{h}.spv').exists(), value)
 
-    @unittest.skipUnless(sys.platform == 'win32', 'junctions are a Windows thing')
-    def test_clear_cache_through_a_junction(self):   # a default cache moved to another drive with mklink /J
+    def test_clear_cache_through_a_link(self):   # a default cache moved to another drive: mklink /J, or a symlink
         import subprocess
         from installer import shaders
         h = 'ef' * 32
@@ -585,15 +584,21 @@ class RecentTest(unittest.TestCase):
         (target / 'in').mkdir(parents=True)
         for f in (target / f'{h}.spv', target / 'in' / f'{h}.in', target / 'notes.txt'):
             f.write_bytes(b'x')
-        subprocess.run(['cmd', '/c', 'mklink', '/J', str(dest / 'shader-cache'), str(target)], check=True,
-                       capture_output=True)
+        link = dest / 'shader-cache'
+        if sys.platform == 'win32':
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)], check=True, capture_output=True)
+        else:
+            link.symlink_to(target, target_is_directory=True)
         try:
-            self.assertEqual(shaders.clear_cache(dest), dest / 'shader-cache')
+            self.assertEqual(shaders.clear_cache(dest), link)
             self.assertFalse((target / f'{h}.spv').exists() or (target / 'in' / f'{h}.in').exists())
             self.assertTrue((target / 'notes.txt').exists())   # the moved folder keeps what isn't the cache's
-            self.assertTrue((dest / 'shader-cache').exists())  # and the junction stays
+            self.assertTrue(link.exists())                      # and the link stays
         finally:
-            subprocess.run(['cmd', '/c', 'rmdir', str(dest / 'shader-cache')], capture_output=True)
+            if sys.platform == 'win32':
+                subprocess.run(['cmd', '/c', 'rmdir', str(link)], capture_output=True)
+            elif link.is_symlink():
+                link.unlink()
 
     def test_ini_value_as_the_game_reads_it(self):
         from installer import shaders
