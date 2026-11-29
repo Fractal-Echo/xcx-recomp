@@ -101,8 +101,14 @@ static struct {
     VkPipeline pipe[2];                  // bound per bind point: 0 graphics, 1 compute
     VkPipeState st;                      // the state of the last draw whose dynamic state was recorded
     int st_valid;                        // cleared when a graphics pipeline is bound
-    VkPipeState dyn;                     // the state vk_pipeline_set_dynamic(_delta) last recorded
-    int dyn_valid;                       // not cleared by a pipeline bind: dynamic state stays (vk_pipeline.c set_dynamic)
+    // dyn: the state vk_pipeline_set_dynamic(_delta) last recorded. dyn_valid is not cleared by a pipeline bind (dynamic
+    // state stays, vk_pipeline.c set_dynamic). The delta records only the commands whose values differ from dyn, so dyn
+    // must be what the command buffer really holds: every path that records commands of its own into it (a pipeline,
+    // descriptors, dynamic state: vk_ao.c, vk_bokeh.c, vk_dlss.c, the motion pass, a command buffer split in
+    // vk_exec.c) must call vk_exec_draw_new_cb after them. A path that does not leaves the next draws with the wrong
+    // state and no validation error.
+    VkPipeState dyn;
+    int dyn_valid;
     VkBuffer vb[17];                     // vertex buffers last bound
     VkDeviceSize vo[17], vsz[17], vstr[17];
     int vcls[17];                        // their pool class and pool record, for the census
@@ -1869,6 +1875,13 @@ static struct { int on, valid; VkPipeState s; const VkPipeInfo *info; } PM = {-1
 #define PMT_N 1024
 static struct { int valid; VkPipeState s; const VkPipeInfo *info; } PMT[PMT_N];
 
+// The memos hold the pipeline found for a state under the layout mode at the time (vk_pipeline.c P.indep), which the
+// state does not record: vk_pipeline_set_indep forgets them when the mode changes.
+void vk_exec_draw_forget_pipelines(void) {
+    PM.valid = 0;
+    for (int i = 0; i < PMT_N; i++) PMT[i].valid = 0;
+}
+
 static uint32_t pmt_idx(const VkPipeState *s) {
     uint64_t ds, bl;
     memcpy(&ds, &s->ds, 8), memcpy(&bl, &s->blend[0], 8);
@@ -1918,6 +1931,12 @@ static uint64_t guest_fnv(const uint8_t *p, uint32_t n) {
 //   whose [7] changes with the hour, and is left as the game's.
 // - Bloom (bloom_copy): the sum of the bloom's three blur levels (into the 640x360 bloom image at 1440p, before the draw
 //   that adds it to the scene).
+// The one rule for whether the Effects rows apply on this game build: only the 2.0.0 update was checked, and a build
+// with any of its world-detail sites is taken for it. The menu grays the rows by it; the draws above also need their
+// programs' hashes, which another build would not match, but the depth of field finds its draws by their targets, so
+// vk_bokeh.c read_setting asks this too.
+int rt_effects_available(void) { return rt_grass_available() || rt_crowd_available() || rt_objlod_available(); }
+
 #define FX_AO_VS 0xabbcb083bd1f3d5full        // the full-screen vertex shader of the occlusion and its blurs
 #define FX_BLOOM_VS 0xa48c2f85eb5c9004ull     // and of the bloom sum
 #define FX_LIGHT_VS 0xb660f8fc9937fa19ull     // and of the lighting volumes, by day
@@ -2032,17 +2051,31 @@ static float bloom_scale(void) {
     return scale;
 }
 
+// The weights are c3[1].xyz of the first 32 bytes, read as they always were. The copy is as big as the game's binding
+// (u->size; 2.0.0 binds 32 bytes, the two vectors its shader reads), so a program that reads more of the block still
+// finds the game's values there: the rest comes from a read of the whole binding. When that read fails, or the binding
+// is over 512 bytes, the copy is the 32 bytes alone (logged once).
 static int bloom_copy(VkExec *ex, float scale, VkDescriptorBufferInfo *out) {
-    enum { N = 2 * 16 };   // the shader reads c3[0..1]
-    float c3[8];
-    if (!fs_c3_read(ex, c3, N)) return 0;
+    enum { MIN = 2 * 16 };
+    float c3[128], whole[128];
+    if (!fs_c3_read(ex, c3, MIN)) return 0;
+    uint32_t n = ex->ubo[NVN_STAGE_FS][0].size;
+    if (n > MIN && (n > sizeof whole || !fs_c3_read(ex, whole, n))) {
+        static int part;
+        if (!part) part = 1, rt_log("bloom: the bloom block's %u bytes are not readable whole: a copy of its first %u", n,
+                                    (unsigned)MIN);
+        n = MIN;
+    }
+    if (n > MIN) memcpy((uint8_t *)c3 + MIN, (const uint8_t *)whole + MIN, n - MIN);
+    if (n < MIN) n = MIN;
     static int told;
-    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f)", c3[4], c3[5], c3[6]);
+    if (!told) told = 1, rt_log("bloom: the bloom sum found (the game's weights %.3f %.3f %.3f, copying %u bytes)", c3[4], c3[5],
+                                  c3[6], n);
     for (int i = 4; i < 7; i++) c3[i] *= scale;
     VkBuffer b;
     VkDeviceSize o;
-    memcpy(scratch(ex, N, &b, &o), c3, N);
-    *out = (VkDescriptorBufferInfo){b, o, N};
+    memcpy(scratch(ex, n, &b, &o), c3, n);
+    *out = (VkDescriptorBufferInfo){b, o, n};
     return 1;
 }
 
