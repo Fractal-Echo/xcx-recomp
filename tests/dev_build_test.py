@@ -60,13 +60,14 @@ class DevBuildTest(unittest.TestCase):
         self.gen = self.tmp / 'work' / 'gen'
         self.logs = self.tmp / 'work' / 'logs'
         self.logs.mkdir(parents=True)
+        self.versions = '3.12.10\n2.5.4'
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def lift(self, tools, force=False, game=True):
-        with mock.patch.object(dev_build, 'run', tools), mock.patch.object(dev_build, 'has_emit_cache', lambda: True), \
-                redirect_stdout(StringIO()) as out:
+        with mock.patch.object(dev_build, 'run', tools), mock.patch.object(dev_build, 'has_emit_cache', lambda *a: True), \
+                mock.patch.object(dev_build, 'lifter_versions', lambda python: self.versions), redirect_stdout(StringIO()) as out:
             t = dev_build.lift(sys.executable, self.game if game else self.game / 'exefs', self.gen, self.logs, force,
                                self.game if game else None)
         return t, out.getvalue()
@@ -90,6 +91,30 @@ class DevBuildTest(unittest.TestCase):
         cheat.parent.parent.rename(self.game / 'mods' / 'b')
         self.assertIsNotNone(self.lift(tools)[0], 'the mod folder renamed (cheats.py names the patch set after it)')
         self.assertIsNone(self.lift(tools)[0])
+
+    def test_python_or_numpy_upgrade_rekeys(self):
+        tools = FakeTools()
+        self.lift(tools)
+        self.versions = '3.12.11\n2.5.4'
+        self.assertIsNotNone(self.lift(tools)[0], 'Python upgraded')
+        self.versions = '3.12.11\n2.6.0'
+        self.assertIsNotNone(self.lift(tools)[0], 'numpy upgraded')
+        self.assertIsNone(self.lift(tools)[0])
+
+    def test_lifter_versions_of_this_python(self):
+        lines = dev_build.lifter_versions(sys.executable).splitlines()
+        self.assertEqual(lines[:-1], sys.version.splitlines())
+        self.assertTrue(lines[-1])
+
+    def test_has_emit_cache_asks_gen_help(self):
+        gen = self.tmp / 'gen.py'
+        for source, expected in (('ap.add_argument("--emit-cache", action="store_true")', True),
+                                 ("ap.add_argument(\n    '--emit-cache',\n    action='store_true')", True),
+                                 ("ap.add_argument('--force', action='store_true')", False)):
+            gen.write_text(f'import argparse\nap = argparse.ArgumentParser()\n{source}\nap.parse_args()\n')
+            self.assertEqual(dev_build.has_emit_cache(sys.executable, gen), expected, source)
+        gen.write_text('raise SystemExit(2)\n')
+        self.assertFalse(dev_build.has_emit_cache(sys.executable, gen), 'gen.py --help fails')
 
     def test_lift_by_hand_into_the_folder(self):
         tools = FakeTools()
@@ -163,6 +188,47 @@ class DevBuildTest(unittest.TestCase):
             self.assertIn('in use', str(e.exception))
             self.assertEqual((self.game / 'romfs-index.bin').read_text(), 'romfs-index.bin', 'nothing else copied')
             self.assertEqual(list(self.game.glob('*.dev-build-tmp')), [])
+
+    @staticmethod
+    def fail_on(name):
+        real = dev_build.replace
+
+        def replace(src, dst):
+            if dst.name == name:
+                raise OSError('locked')
+            real(src, dst)
+        return replace
+
+    def test_install_keeps_the_release_exe(self):
+        build = self.tmp / 'build'
+        build.mkdir()
+        (self.game / dev_build.EXE).write_text('release')
+
+        def install(content):
+            (build / dev_build.EXE).write_text(content)
+            (build / dev_build.STAMP).write_text(json.dumps(dev_build.build_stamp(build / dev_build.EXE)))
+            dev_build.install(build, self.game, [])
+
+        install('dev 1')
+        self.assertEqual((self.game / dev_build.RELEASE).read_text(), 'release')
+        self.assertEqual((self.game / dev_build.EXE).read_text(), 'dev 1')
+        install('dev 2')
+        self.assertEqual((self.game / dev_build.RELEASE).read_text(), 'release', 'an earlier dev build is not kept')
+        (self.game / dev_build.EXE).write_text('release 2')   # the setup ran again and put a newer release back
+        install('dev 3')
+        self.assertEqual((self.game / dev_build.RELEASE).read_text(), 'release 2')
+        (build / 'romfs-index.bin').write_text('index')   # an install that stops after the exe: a rerun keeps the release
+        with mock.patch.object(dev_build, 'replace', side_effect=self.fail_on('romfs-index.bin')), \
+                self.assertRaises(SystemExit):
+            install('dev 4')
+        self.assertEqual((self.game / dev_build.EXE).read_text(), 'dev 4')
+        install('dev 4')
+        self.assertEqual((self.game / dev_build.RELEASE).read_text(), 'release 2', 'a rerun keeps the release')
+        (self.game / dev_build.STAMP).unlink()   # the folder's stamp lost: this build's own exe still counts as ours
+        install('dev 4')
+        self.assertEqual((self.game / dev_build.RELEASE).read_text(), 'release 2')
+        os.replace(self.game / dev_build.RELEASE, self.game / dev_build.EXE)   # going back is a rename
+        self.assertEqual((self.game / dev_build.EXE).read_text(), 'release 2')
 
     def test_cheat_places_match_the_installer(self):
         tree = ast.parse((ROOT / 'installer' / 'steps.py').read_text(encoding='utf-8'))

@@ -32,7 +32,9 @@ One run at a time per work folder: a lock file in it makes a second run wait.
 --install (with --game; on Windows with --setup, whose DLLs the exe is linked for) copies xcx.exe first, then
 romfs-index.bin, the cheat status and the DLLs into the game folder. While that folder's game runs it stops before
 copying anything. The installer's own record (xcx-install.json) is left alone: its exe hash no longer matches, so the
-next run of the setup compiles the release's code again. Each build writes xcx-build.json beside the exe (and --install
+next run of the setup compiles the release's code again. The exe it replaces is kept as xcx.exe.release (xcx.release on
+Linux) unless it is a dev build itself, so renaming it back restores the release's exe; the next setup run restores the
+rest. Each build writes xcx-build.json beside the exe (and --install
 into the game folder): the commit, branch, changed and new source files, build time and the exe's SHA-256.
 
 Stdlib only. The tools run with the checkout's tools/ and recomp/ first on sys.path, so a release's Python, whose
@@ -65,6 +67,7 @@ STATUS = Path('build-cache') / 'cheats.status'   # beside xcx.exe, which runtime
 LIFT_KEY = '.dev-build-key'
 LOCK = '.dev-build.lock'
 STAMP = 'xcx-build.json'
+RELEASE = EXE + '.release'   # the exe --install replaced, when it was not a dev build: going back is a rename
 EXIT_MEMORY = 3   # recomp/gen.py EXIT_MEMORY
 
 # Runs a script of this checkout with its tools/ and recomp/ first on sys.path: a release's embeddable Python ignores
@@ -138,8 +141,23 @@ def cheat_files(mods):
                   for f in ((mod / where).glob('*.txt') if (mod / where).is_dir() else ()))
 
 
-def has_emit_cache():
-    return "add_argument('--emit-cache'" in (ROOT / 'recomp' / 'gen.py').read_text(encoding='utf-8')
+def has_emit_cache(python, gen_py=ROOT / 'recomp' / 'gen.py'):
+    """True when gen.py takes --emit-cache: asked through its --help, so how the option is written in the source does
+    not matter."""
+    cmd = [str(python), '-c', RUN, str(gen_py), str(ROOT / 'tools'), str(ROOT / 'recomp'), '--help']
+    env = dict(os.environ, PYTHONIOENCODING='utf-8')
+    out = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    return out.returncode == 0 and '--emit-cache' in out.stdout
+
+
+def lifter_versions(python):
+    """The Python and numpy versions of the Python that runs gen.py, which its output depends on (recomp/gen.py
+    keys its --emit-cache on the same two). Read from numpy's metadata, without importing it."""
+    code = ('import sys, importlib.metadata as m\n'
+            'try:\n    v = m.version("numpy")\nexcept Exception:\n    v = "none"\n'
+            'print(sys.version); print(v)')
+    out = subprocess.run([str(python), '-c', code], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    return out.stdout.strip() if out.returncode == 0 else f'unknown {out.returncode}'
 
 
 def git(*args):
@@ -198,7 +216,7 @@ def lift(python, src, gen, logs, force, game=None):
     cheats = cheat_files(mods) if mods else []
     gen_opts = ['--mod-menu-hook'] if game else []   # installer/steps.py Lift: 2.0.0, the one version it builds
     # tools/cheats.py names each patch set after its mod folder, so the cheat files' paths count too
-    key = digest('lift-1', *gen_opts, ROOT / 'recomp', ROOT / 'tools' / 'check_content.py', exefs,
+    key = digest('lift-2', lifter_versions(python), *gen_opts, ROOT / 'recomp', ROOT / 'tools' / 'check_content.py', exefs,
                  *([ROOT / 'tools' / 'cheats.py', builtin] if game else []),
                  *cheats, *(f.relative_to(mods).as_posix() for f in cheats))
     stamp = gen / LIFT_KEY
@@ -208,7 +226,7 @@ def lift(python, src, gen, logs, force, game=None):
     stamp.unlink(missing_ok=True)
     status = gen / STATUS
     status.unlink(missing_ok=True)   # no status: runtime/cheats.c treats every code cheat as not built
-    cache = ['--emit-cache'] if has_emit_cache() and not force else []
+    cache = ['--emit-cache'] if not force and has_emit_cache(python) else []
     t, patches = 0.0, PATCHES
     if game:   # as installer/steps.py Lift: a failure costs the cheats, not the build
         status.parent.mkdir(parents=True, exist_ok=True)
@@ -266,12 +284,34 @@ def running_from(folder):
     return False
 
 
+def stamped_sha(folder):
+    try:
+        return json.loads((folder / STAMP).read_text(encoding='utf-8')).get('exe_sha256')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def dev_built(build, game):
+    """True when the game folder's exe is a dev build: the one an earlier --install recorded in the folder's
+    xcx-build.json, or this build's own exe (a rerun after an install that stopped part way)."""
+    sha = hashlib.sha256((game / EXE).read_bytes()).hexdigest()
+    return sha in (stamped_sha(game), stamped_sha(build))
+
+
 def install(build, game, dlls):
     left = 'the build is done; only the copy into the game folder is left'
     if not WIN and running_from(game):
         sys.exit(f'{game / EXE} is running: close the game, then run again ({left})')
-    try:   # the exe first: on Windows a running one cannot be replaced, and nothing else has changed yet
+    try:
+        # the exe the setup (or anything but an earlier --install) put there is kept as xcx.exe.release; an earlier
+        # dev build is not, so the release survives any number of installs
+        if (game / EXE).is_file() and not dev_built(build, game):
+            replace(game / EXE, game / RELEASE)
+        # the exe first: on Windows a running one cannot be replaced, and nothing else has changed yet. Its stamp
+        # right after, so the folder's xcx-build.json describes the exe there even when a later copy fails.
         replace(build / EXE, game / EXE)
+        if (build / STAMP).is_file():
+            replace(build / STAMP, game / STAMP)
     except PermissionError as ex:
         if (game / EXE).is_file() and os.access(game, os.W_OK):
             sys.exit(f'{game / EXE} is in use: close the game, then run again ({left})')
@@ -279,7 +319,7 @@ def install(build, game, dlls):
     except OSError as ex:
         sys.exit(f'{game / EXE}: {ex}; {left}')
     steps = [(build / 'romfs-index.bin', game / 'romfs-index.bin'), (build / STATUS, game / STATUS),
-             *((dll, game / dll.name) for dll in dlls), (build / STAMP, game / STAMP)]
+             *((dll, game / dll.name) for dll in dlls)]
     for src, dst in steps:
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)

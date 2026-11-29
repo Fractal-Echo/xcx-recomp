@@ -79,6 +79,8 @@ XCX Recomp is an independent, non-commercial fan project, not affiliated with or
 
 [docs/building.md](docs/building.md) lists the toolchain and the steps. Everything the build writes stays under `build\` and `generated\`, which git ignores; run `tools/check_content.py` before a commit. Testers: [docs/tester-guide.md](docs/tester-guide.md).
 
-To try a branch in a game you installed with XCX-Setup, without the toolchain: clone the repository, check out the branch and run `<XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install`. The first build takes a few minutes; after a change, a rebuild takes seconds ([docs/building.md](docs/building.md#dev-builds-in-one-command), "Dev builds in one command").
+To try a branch in a game you installed with XCX-Setup, without the toolchain: clone the repository, check out the branch and run `<XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install`. The first build takes a few minutes; after a change, a rebuild takes seconds ([docs/building.md](docs/building.md#dev-builds-in-one-command), "Dev builds in one command"). `--install` keeps the replaced exe as `xcx.exe.release`; renaming it back restores the release's exe, and the next setup run restores the rest.
+
+Back up `<game folder>\profile` before installing a dev build: it is the build's save folder, and a branch that breaks saving can damage your real saves. Only build branches you trust: the branch's own Python (`tools/`, `recomp/`) and the exe it builds run with your rights.
 
 Most of the code and documentation is written by AI coding agents (Claude Code) under the maintainer's direction; the maintainer plays every build and decides what is merged. [AGENTS.md](AGENTS.md) holds the rules they work under.

@@ -143,6 +143,12 @@ One build at a time per work folder; a second one waits.
   <XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install
   ```
 
+  Back up `<game folder>\profile` before installing: with `--game` it is the exe's default profile, the install's
+  real save folder, and a branch that breaks saving can damage those saves. Only build branches you trust: the
+  branch's own Python (`tools/`, `recomp/`) and the exe it builds run with your rights. `--install` keeps the exe it
+  replaces as `xcx.exe.release` (`xcx.release` on Linux) unless it is a dev build itself: renaming it back restores the
+  release's exe, and the next setup run restores the rest (`romfs-index.bin`, the cheat status, the DLLs).
+
   The release's shader translator stays in the folder, and a change to a runtime shader needs `tools\build_shaders.py`
   (MSYS2's `glslc`) first. The setup's record of the install (`xcx-install.json`) is left alone: its exe hash no longer
   matches, so the next setup run compiles the release's code again (the folder's `xcx-build.json` then still describes

@@ -16,7 +16,15 @@ from it may be shared.
 To test a branch in a game you already installed with XCX-Setup, you need no toolchain: check out the branch and run
 `<XCX-Setup>\python\python.exe tools\dev_build.py --setup <XCX-Setup> --game <game folder> --install`
 ([building.md](building.md#dev-builds-in-one-command), "Dev builds in one command"). The next run of the setup puts the
-release back. For a build of your own from source:
+release back. For a quick switch, `--install` keeps the exe it replaced as `xcx.exe.release`: rename it back to
+`xcx.exe`.
+
+- Back up `<game folder>\profile` first: it is the dev build's save folder, and a branch that breaks saving can
+  damage your real saves.
+- Only build branches you trust: the branch's own Python (`tools/`, `recomp/`) and the exe it builds run with your
+  rights.
+
+For a build of your own from source:
 
 1. Follow [building.md](building.md): the toolchain, then build steps 1-6 (Python environments, `config.local.toml`
    with your own paths, extraction, the shader translator, lifting and linking, shader preparation). The result is
