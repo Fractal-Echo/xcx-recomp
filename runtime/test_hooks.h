@@ -66,6 +66,10 @@ int test_hooks_ui_hidden(const void *target_mem);
 void test_hooks_set_hide_ui(int on);
 int test_hooks_hide_ui_on(void);
 
+// The hooks' start-up, from boot.c behind TEST_HOOKS_ON() (each reads its keys and adds its frame work and plan lines).
+void test_time_init(void);      // time_of_day.c: XCX_TIME_OF_DAY*, plan line "time"
+void test_weather_init(void);   // weather.c, after rt_patches_init: XCX_WEATHER, plan line "weather"
+
 #ifdef __cplusplus
 }
 #endif
