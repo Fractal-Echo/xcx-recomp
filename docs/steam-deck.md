@@ -20,6 +20,28 @@
 3. **Leave the rest to the Deck's device profile.** The game recognizes the Deck (LCD and OLED) and uses its profile
    for every setting `xcx.ini` does not set: fullscreen, game resolution 1280x720 letterboxed in the 1280x800 screen,
    the game's own 3D scale, vsync and a 40 fps limit.
+4. **Graphics rows, if you want more detail.** These values together still hold the 40 fps limit with step 2's
+   setting on (measured below). All of them are on the *Graphics* tab and change while the game runs; like every
+   Graphics row they need game update 2.0.0 (the menu greys them out on other versions).
+
+   | Row | Key | On the Deck | Why |
+   |---|---|---|---|
+   | Grass distance | `grass_distance` | 2x | 1.5x and 2x cost nothing measurable in the open field; 3x costs about 1.4 fps at 60 |
+   | Object detail range | `object_lod_range` | +100 m, *Adjust range to frame rate* on *Auto* | +300 m ran New Los Angeles at 39.4 fps, just over the frame budget but under the point where Auto shortens the range |
+   | Crowd distance | `crowd_distance` | Original | 1.5x already takes New Los Angeles from 47 to 40 fps at 60, so below the limit at 40 |
+   | Ambient occlusion | `ao` | Medium | under 1 fps and 1 ms of GPU time; Strong adds 4.4 ms and 1.3 W |
+   | Anisotropic filtering | `aniso` | 16x | 0.7 ms of GPU time, no frames |
+   | Bloom | `bloom` | your taste | no measurable cost (Off, Strong and Intense measured) |
+   | Depth of field | `bokeh` | your taste | about 1 ms of GPU time and under 1 fps, any mode |
+   | Camera rain droplets | `rain_droplets` | On (the default) | not measured on the Deck (the runs are in clear weather); Off only leaves draws out |
+
+   ```ini
+   [graphics]
+   grass_distance = 2
+   object_lod_range = 100
+   ao = medium
+   aniso = 16
+   ```
 
 With this setting the Deck holds its 40 fps limit in the open field and in New Los Angeles. Without it the Deck runs at
 about 37 and 33 fps, unevenly against the limit. It adds up to one frame of input latency (25 ms at 40 fps), and in
@@ -68,6 +90,42 @@ APU power settled at about 10 W after the first minutes. In 50 minutes one frame
 in the field while new ground streamed in), the log shows no device fault, crash or hang, and the frames captured
 along the way show no stretched or missing geometry.
 
+### Graphics rows
+
+**Together, on 2fafc91** (the build above, `replay_async = 1`, every other setting the profile's), three boots each in
+New Los Angeles at +100 m and two everywhere else, alternating with the same build without the rows:
+
+| Place, `fps_limit` | `replay_async` only | With step 4's rows |
+|---|---|---|
+| New Los Angeles, 40, object detail range +100 m | 40.0 fps, p99 32.3 ms, 12.0 W | 39.8 fps, p99 32.5 ms, 12.3 W |
+| New Los Angeles, 40, +300 m | 40.0 fps, p99 32.1 ms, 12.0 W | 39.4 fps, p99 32.8 ms, 12.5 W |
+| Field, 40, +300 m | 40.0 fps, p99 31.7 ms, 11.7 W | 39.9 fps, p99 32.3 ms, 12.3 W |
+| New Los Angeles, 60, +300 m | 45.4 fps, p99 29.2 ms, 12.8 W | 44.5 fps, p99 30.9 ms, 12.8 W |
+| Field, 60, +300 m | 51.7 fps, p99 25.1 ms, 13.1 W | 51.2 fps, p99 26.3 ms, 13.3 W |
+
+At 60 the frames run over the budget, so *Auto* shortens the range to almost nothing (the same draws per frame as
+without the rows) and the rows cost 0.5 to 0.9 fps. At 40 the whole range nearly fits, so Auto keeps it: New Los
+Angeles drew about 3520 draws a frame at +300 m and 3300 at +100 m, against 3110 without. At +300 m the frame rate ran
+about 1.6% under the limit, short of the 3% over the frame budget at which Auto shortens the range, so the city
+stayed at 39.4 fps; at +100 m it ran 0.6% under (39.8 fps).
+
+**One at a time**, to see what each costs: a later development build (master after v0.1.22 with open work merged; the
+code of these rows is master's, except that grass distance also carried the grass fix of #200), `replay_async = 1`,
+`fps_limit` 60 so a cost shows as frames, one boot per row that changes the value while the game runs (16 s per value,
+the default measured first and last), *Adjust range to frame rate* on *Fixed*. Field, then New Los Angeles; GPU time
+and power are against the default:
+
+| Row | Values | Field fps | New Los Angeles fps | GPU time, power |
+|---|---|---|---|---|
+| (defaults) | | 54 | 47 | 11.7 ms, 12.7 W |
+| Crowd distance | 1.5x / 2x / 3x / 4x | | 39.8 / 37.8 / 37.8 / 36.2 | +2 to +4 ms (more people drawn) |
+| Object detail range | +100 / +300 / +1000 m | -0.6 / -1.4 / -2.8 | -1.8 / -4.4 / -3.4 | up to +2.7 ms |
+| Grass distance | 1.5x / 2x / 3x | -0.2 / -0.2 / -1.4 | | up to +0.9 ms |
+| Ambient occlusion | Light / Medium / Strong | -0.6 / -0.4 / -0.1 | -1.0 / -0.5 / -1.9 | +0.8 / +1.0 / +4.4 ms; Strong +1.3 W |
+| Depth of field | Horizon / Vista / Portrait | -0.5 / -0.5 / -0.8 | | about +1 ms |
+| Anisotropic filtering | 4x / 16x | -0.2 / -0.1 | | +0.5 / +0.7 ms |
+| Bloom | Off / Strong / Intense | within 0.6 | | none |
+
 ### The device profile's settings, `replay_async` off
 
 A separate run from the table above, so the same settings read 37.5 rather than 37.6 and 33.4 rather than 33.3.
@@ -87,7 +145,11 @@ A separate run from the table above, so the same settings read 37.5 rather than 
 - **Splitting that work over two threads is what helps.** With frame preparation on its own thread, the game's thread
   has time to spare at 40 fps in both places.
 - **Crowds cost the most in the city.** `crowd_distance` 4 takes New Los Angeles from 33 to 27 fps with `replay_async`
-  off. With it on it is not measured yet; the menu advises turning on frame prep before raising it.
+  off. With it on, already 1.5 takes the city from 47 to 40 fps at a limit of 60, and 4 to 36: keep it at *Original*
+  on the Deck.
+- **The other graphics rows mostly cost GPU time, which the Deck has to spare.** Ambient occlusion Strong and depth of
+  field show in GPU time and power, hardly in frames; object detail range and grass distance cost CPU time, so they
+  show in frames, and object detail range most in the city.
 - **30 fps holds in both places**, at about 10.4 W with `replay_async` off.
 - **Proton does not reach the game.** The Windows build of the same commit, through Proton 10.0 and 11.0 in the Steam
   Linux Runtime, failed 8 boots out of 8 before the game world ([installer.md](installer.md), "Linux release"); the
