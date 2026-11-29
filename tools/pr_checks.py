@@ -6,8 +6,7 @@
             file order wins) and a patch-page slot (a load through the @page register) that another set also reads are
             warnings, since each needs a reason.
   settings  Rows the change adds to runtime/cfg.c's metas[]: the name is in known[] (or the ini key logs "unknown
-            key"), xcx.ini.example has the key with the same default, and names added to known[] keep their
-            alphabetical neighbors.
+            key"), xcx.ini.example has the key with the same default.
   scan      The lines the change adds, against patterns earlier reviews caught: committed merge conflict markers,
             narrow (ANSI) Windows path calls, CreateProcess without an application name, main(argc, argv) on Windows,
             open() without O_CLOEXEC, changing the environment while the game runs, unbounded string calls, and a
@@ -247,7 +246,7 @@ def ini_defaults(rev):
 
 def check_settings(base, head, fx):
     rows, known = cfg_parts(head)
-    brows, bknown = cfg_parts(base)
+    brows, _ = cfg_parts(base)
     if not rows:
         return
     ini = ini_defaults(head)
@@ -263,17 +262,6 @@ def check_settings(base, head, fx):
         elif default and ini[key] != default:
             fx.add('warning', 'settings', f'{name} defaults to "{default}" here but xcx.ini.example says '
                    f'"{key} = {ini[key]}"', 'runtime/cfg.c', line)
-    src = show(head, 'runtime/cfg.c') or ''
-    for i, name in enumerate(known):
-        if name in bknown:
-            continue
-        prev = known[i - 1] if i else ''
-        nxt = known[i + 1] if i + 1 < len(known) else '~'
-        if prev > name or name > nxt:
-            m = re.search(r'"%s"' % name, src)
-            line = src.count('\n', 0, m.start()) + 1 if m else None
-            fx.add('warning', 'settings', f'{name} sits between {prev or "(start)"} and {nxt} in known[]: keep it in '
-                   'alphabetical order', 'runtime/cfg.c', line)
 
 
 # ---------------------------------------------------------------- the added lines

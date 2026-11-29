@@ -37,8 +37,13 @@ TESTS = [
     (['tests/installer_game_test.py', '-v'], BOTH, [], 'sorting game files by content, on synthetic NSPs'),
     (['tests/installer_nsz_test.py', '-v'], BOTH, [], 'NSZ back to NSP, on synthetic NCAs'),
     (['tests/installer_play_test.py', '-v'], BOTH, [r'the Linux location'], 'Play from Setup with a fake game'),
-    (['tests/installer_gui_test.py'], WINDOWS, [r'build/install-test is absent'],
+    (['tests/installer_gui_test.py'], BOTH, [r'build/install-test is absent'],
      'the installer window (its end-to-end cases need a finished install, build/install-test)'),
+    (['tests/worktree_test.py', '-v'], BOTH, [], "tools/worktree.py's links and the repository's .gitignore"),
+    # By module name: tests/release has no __init__.py, so unittest discover refuses it as a start directory.
+    (['-m', 'unittest', '-v', 'tests.release.test_mod_packaging'], BOTH, [],
+     'the mod packaging of the release and the installer steps that use it'),
+    (['tests/appendage_glyph_test.py'], LINUX, [], 'runtime/glyph_art.inc against its regenerated glyph tiles'),
     (['tests/flags_check.py'], BOTH, [], "runtime/cpu.h's flag helpers"),
     (['tests/diff/atomic.py'], BOTH, [], 'exclusive load/store and atomics against Unicorn'),
     (['tests/diff/simd.py'], BOTH, [], 'the FP/SIMD encoding space against Unicorn'),
@@ -65,17 +70,10 @@ LEFT_OUT = [
     ('tests/bdat_merge_test.py, mods_priority_test.py, romfs_mods_test.py', BOTH, 'run by Data table merge tests'),
     ('tests/mods_archive_test.py, mods_library_test.py, mods_manager_test.py', BOTH, 'run by Mod manager tests'),
     ('tests/day_length_test.py, menu_text_test.py, ini_sections_test.py', BOTH, 'run by Content guard'),
+    ('tests/appendage_glyph_test.py', WINDOWS, 'its fixtures are POSIX only'),
     # Fail on the runners with master as it is; each goes back in with its fix.
-    ('tests/worktree_test.py', BOTH, "fails on master: its scratch repository's .gitignore "
-     "lacks CLAUDE.local.md, which tools/worktree.py now links, and on Linux it expects junctions"),
     ('tests/excl_mt.py', BOTH, "fails on master: its ABA cases expect stx to fail after another thread wrote X->Y->X; "
      "runtime/cpu.h's monitor is a compare-and-swap of the loaded value, which by design can't see that"),
-    ('tests/release/test_*.py', BOTH, "fails on master: test_mod_packaging's fake context lacks the tools field "
-     "installer/steps.py's Lift.key reads"),
-    ('tests/appendage_glyph_test.py', BOTH, 'fails on master: the glyph art it regenerates (Pillow 12.3.0) differs '
-     'from runtime/glyph_art.inc; its fixtures are POSIX only'),
-    ('tests/installer_gui_test.py', LINUX, "fails on master: installer/layout.py's dev_layout_posix passes "
-     'shader_list, which Layout no longer takes'),
     ('tests/mods/check.py', WINDOWS, "tests/mods/settings_test.c and settings_io.c use POSIX calls (openat, fstatat, "
      'fsync)'),
     ('tests/providers/check.py', WINDOWS, 'timing: test_timeout_retains_live_state needs a 100 ms stop deadline to '

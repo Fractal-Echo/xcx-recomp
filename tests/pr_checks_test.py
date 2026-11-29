@@ -99,9 +99,8 @@ class PrChecksTest(unittest.TestCase):
     def test_a_new_setting_row(self):
         got = self.findings({'runtime/cfg.c': CFG % ('"ABLUR", ', '    {"ABLUR", "80", "0..100", LIVE},\n'),
                              'xcx.ini.example': INI % '# ablur = 50\n'}, 'settings')
-        self.assertEqual(len(got), 2, got)
-        self.assertIn('xcx.ini.example says "ablur = 50"', got[0][3] + got[1][3])
-        self.assertIn('alphabetical', got[0][3] + got[1][3])
+        self.assertEqual(len(got), 1, got)
+        self.assertIn('xcx.ini.example says "ablur = 50"', got[0][3])
 
     def test_a_setting_missing_from_known_and_the_example(self):
         got = self.findings({'runtime/cfg.c': CFG % ('', '    {"TINT", "0", NULL, LIVE},\n')}, 'settings')
