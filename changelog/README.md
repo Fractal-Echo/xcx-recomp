@@ -5,7 +5,7 @@ notes. At release time `tools/gather_changelog.py` collects them into the releas
 
 ```
 area: Graphics
-- A Bloom setting on the Graphics tab (#261, by TechnoOerba).
+- A Bloom setting on the Graphics tab (#261, by TechnoOerba)
 ```
 
 - **File name:** the pull request's number, like `261.md`. Open the pull request first, then add the file in a

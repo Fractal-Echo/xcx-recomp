@@ -33,7 +33,7 @@ AREAS = ['Crashes', 'Graphics', 'Frame rate and pacing', 'Game and menus', 'Mods
 VISIBLE_AREAS = AREAS[:-1]
 MAX_LINES = 2
 
-NAME = re.compile(r'^([0-9]+)\.md$')
+NAME = re.compile(r'^([1-9][0-9]*)\.md$')
 AREA_LINE = re.compile(r'^area:\s*(.+?)\s*$', re.IGNORECASE)
 VERSION = re.compile(r'^[0-9]+(\.[0-9]+)*([-+][0-9A-Za-z.-]+)?$')
 CHANGELOG_HEADER = ('# Changelog\n\n'
@@ -48,7 +48,7 @@ def parse_entry(path):
     """One changelog file: (pr number, area, [lines]). Raises EntryError with the file name and the reason."""
     m = NAME.match(path.name)
     if not m:
-        raise EntryError(f'{path.name}: the file name is the pull request number, like 261.md')
+        raise EntryError(f'{path.name}: the file name is the pull request number without leading zeros, like 261.md')
     area, lines = None, []
     # utf-8-sig: a file saved "UTF-8 with BOM" reads the same as one without.
     for raw in path.read_text(encoding='utf-8-sig').splitlines():
@@ -65,6 +65,9 @@ def parse_entry(path):
         elif area is None:
             raise EntryError(f'{path.name}: the first line is "area: <name>"')
         elif line.startswith('- '):
+            if line.endswith(').'):
+                raise EntryError(f'{path.name}: the brackets end the line, with no full stop after them '
+                                 f'(got "...{line[-40:]}")')
             lines.append(line)
         else:
             raise EntryError(f'{path.name}: each change is one line starting with "- " (got "{line[:40]}")')
@@ -162,6 +165,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.date and not args.release:
         ap.error('--date goes with --release')
+    if args.date:
+        try:
+            datetime.date.fromisoformat(args.date)
+        except ValueError:
+            ap.error(f'--date takes YYYY-MM-DD, like 2026-11-29 (got "{args.date}")')
+    if not args.dir.is_dir():
+        print(f'No changelog folder at {args.dir}.', file=sys.stderr)
+        return 1
     old = None
     if args.release:
         if not VERSION.match(args.release):

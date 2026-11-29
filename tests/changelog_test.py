@@ -45,11 +45,11 @@ class Folder:
 
 class GatherTest(unittest.TestCase):
     FILES = {
-        '261.md': 'area: Graphics\n- A Bloom setting on the Graphics tab (#261, by TechnoOerba).\n',
-        '240.md': 'area: crashes\n\n- Crash when skipping the cutscene after the first New Game choice (#172).\n',
-        '212.md': 'area: Setup and install\n- Play from Setup (#212).\n- A Linux `.tar.gz` next to the AppImage.\n',
-        '230.md': 'area: Graphics\n- Fullscreen gets the whole monitor (#148).\n',
-        '276.md': 'area: Internal\n- A dev-only state setter (XCX_DEV_STATE).\n',
+        '261.md': 'area: Graphics\n- A Bloom setting on the Graphics tab (#261, by TechnoOerba)\n',
+        '240.md': 'area: crashes\n\n- Crash when skipping the cutscene after the first New Game choice (#172)\n',
+        '212.md': 'area: Setup and install\n- Play from Setup (#212)\n- A Linux `.tar.gz` next to the AppImage.\n',
+        '230.md': 'area: Graphics\n- Fullscreen gets the whole monitor (#148)\n',
+        '276.md': 'area: Internal\n- A dev-only state setter (XCX_DEV_STATE)\n',
     }
 
     def test_groups_by_area_in_release_order(self):
@@ -58,15 +58,15 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out, (
             '**Crashes**\n'
-            '- Crash when skipping the cutscene after the first New Game choice (#172).\n\n'
+            '- Crash when skipping the cutscene after the first New Game choice (#172)\n\n'
             '**Graphics**\n'
-            '- Fullscreen gets the whole monitor (#148).\n'
-            '- A Bloom setting on the Graphics tab (#261, by TechnoOerba).\n\n'
+            '- Fullscreen gets the whole monitor (#148)\n'
+            '- A Bloom setting on the Graphics tab (#261, by TechnoOerba)\n\n'
             '**Setup and install**\n'
-            '- Play from Setup (#212).\n'
+            '- Play from Setup (#212)\n'
             '- A Linux `.tar.gz` next to the AppImage.\n\n'
             '<!-- Internal, not for the release page:\n'
-            '- A dev-only state setter (XCX_DEV_STATE).\n'
+            '- A dev-only state setter (XCX_DEV_STATE)\n'
             '-->\n'))
 
     def test_pr_order_is_numeric(self):
@@ -83,14 +83,39 @@ class GatherTest(unittest.TestCase):
             '3.md': 'area: Graphics\n',
             '4.md': 'area: Graphics\nA line without the dash.\n',
             '5.md': 'area: Graphics\n- one\n- two\n- three\n',
+            '007.md': 'area: Graphics\n- x\n',
+            '8.md': 'area: Graphics\n- A full stop after the brackets (#8).\n',
         }
         with Folder(bad) as f:
             code, out, err = f.run('--check')
         self.assertEqual(code, 1)
         self.assertEqual(out, '')
         for needle in ('bloom.md: the file name', '261.txt: the file name', 'unknown area "Sound"',
-                       '2.md: the first line', '3.md: no change lines', '4.md: each change', '5.md: 3 change lines'):
+                       '2.md: the first line', '3.md: no change lines', '4.md: each change', '5.md: 3 change lines',
+                       '007.md: the file name', '8.md: the brackets end the line'):
             self.assertIn(needle, err)
+
+    def test_leading_zero_and_plain_name_cannot_count_twice(self):
+        with Folder({'7.md': 'area: Mods\n- Seven\n', '007.md': 'area: Mods\n- Seven again\n'}) as f:
+            code, out, err = f.run()
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('007.md: the file name', err)
+
+    def test_bad_date_is_refused(self):
+        with Folder(self.FILES) as f:
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                gc.main(['--dir', str(f.dir), '--changelog', str(f.changelog), '--release', '0.1.23',
+                         '--date', '29.11.2026'])
+            self.assertFalse(f.changelog.exists())
+
+    def test_missing_folder_is_reported(self):
+        with Folder({}) as f:
+            missing = f.dir.parent / 'nowhere'
+            out2, err2 = io.StringIO(), io.StringIO()
+            with redirect_stdout(out2), redirect_stderr(err2):
+                code2 = gc.main(['--dir', str(missing), '--changelog', str(f.changelog)])
+        self.assertEqual(code2, 1)
+        self.assertIn('No changelog folder', err2.getvalue())
 
     def test_check_passes_quietly(self):
         with Folder(self.FILES) as f:
@@ -98,7 +123,7 @@ class GatherTest(unittest.TestCase):
             self.assertEqual(len(list(f.dir.glob('*.md'))), 6)
 
     def test_bom_crlf_and_other_languages(self):
-        line = '- Русский — menu (#58).'
+        line = '- Русский — menu (#58)'
         with Folder({}) as f:
             (f.dir / '7.md').write_bytes(('﻿area: Game and menus\r\n' + line + '\r\n').encode('utf-8'))
             code, out, _ = f.run()
@@ -118,8 +143,8 @@ class GatherTest(unittest.TestCase):
             text = f.changelog.read_text(encoding='utf-8')
         self.assertTrue(text.startswith(gc.CHANGELOG_HEADER))
         self.assertLess(text.index('## 0.1.23 (2026-12-01)'), text.index('## 0.1.22 (2026-11-20)'))
-        self.assertIn('- Play from Setup (#212).\n', text)
-        self.assertIn('**Internal**\n- A dev-only state setter (XCX_DEV_STATE).\n', text)
+        self.assertIn('- Play from Setup (#212)\n', text)
+        self.assertIn('**Internal**\n- A dev-only state setter (XCX_DEV_STATE)\n', text)
         self.assertNotIn('<!--', text)
 
     def test_release_creates_changelog(self):
@@ -174,7 +199,7 @@ class SinceTest(unittest.TestCase):
     BLOOM = 'A Bloom setting on the Graphics tab, with an amount from off to strong, for the sky and lamps'
 
     def test_new_since_a_tag(self):
-        with Folder({'250.md': f'area: Graphics\n- {self.BLOOM} (#250).\n',
+        with Folder({'250.md': f'area: Graphics\n- {self.BLOOM} (#250)\n',
                      '251.md': 'area: Mods\n- Older.\n'}) as f:
             self.repo = f.dir.parent
             self.git('init', '-q')
@@ -185,7 +210,7 @@ class SinceTest(unittest.TestCase):
             # 281.md is committed, 282.md is not even added.
             (f.dir / '250.md').unlink()
             (f.dir / '251.md').unlink()
-            (f.dir / '280.md').write_text(f'area: Graphics\n- {self.BLOOM} (#280).\n', encoding='utf-8')
+            (f.dir / '280.md').write_text(f'area: Graphics\n- {self.BLOOM} (#280)\n', encoding='utf-8')
             (f.dir / '281.md').write_text('area: Crashes\n- Committed.\n', encoding='utf-8')
             self.git('add', '-A')
             self.git('commit', '-q', '-m', 'two')
@@ -193,7 +218,7 @@ class SinceTest(unittest.TestCase):
             code, out, _ = f.run('--since', 'test-1')
             self.assertEqual(code, 0)
             self.assertEqual(out, '**Crashes**\n- Committed.\n- Untracked.\n\n'
-                                  f'**Graphics**\n- {self.BLOOM} (#280).\n')
+                                  f'**Graphics**\n- {self.BLOOM} (#280)\n')
             with self.assertRaises(SystemExit) as cm:
                 f.run('--since', 'no-such-tag')
             self.assertIn('git diff failed', str(cm.exception.code))
