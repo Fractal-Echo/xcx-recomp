@@ -81,24 +81,41 @@ and the input script after 900 s.
 
 ## Running a test
 
-Run on a copy of a profile, never the real one, with its own `XCX_INI` and `XCX_MENU_TEST_DIR`, for example on
-Windows:
+`tools/run_game.py` runs a plan on a copy of a profile (never the real one), with the virtual gamepad, a settings
+file of the run's own and a run folder for the log and the pictures, then checks the log. The same command works on
+Windows and Linux:
 
 ```
-set XCX_INI=C:\tests\stick\xcx.ini
-set XCX_FAKE_PAD=1
-set XCX_INPUT_SCRIPT=tools\input\load_save_fast.txt
-set XCX_MENU_TEST_CAL=C:\tests\stick\plan.txt
-set XCX_MENU_TEST_DIR=C:\tests\stick\out
-xcx.exe --profile C:\tests\stick\profile
+python tools/run_game.py build/upd --plan tools/input/plans/stick_probe.txt --fast-title --expect "probe rest: pad 1 raw 0,0,0,0 shaped 0,0,0,0" --reject "plan line not understood"
 ```
 
-and on Linux:
+| Option | Does |
+|---|---|
+| `--plan <file>` | The plan. The run ends after its last line, so `--seconds` is not needed; with `--seconds` as well, the run also ends at that game time. |
+| `--tag <name>` | Names the run folder and the profile copy (`<build>/prof-<tag>`, deleted after the run). Default: the plan's file name without `.txt`. Letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit. A second run with the same tag on the same build, or the same run folder, is refused while the first runs. |
+| `--out <dir>` | The run folder (default `build/test-runs/<tag>`): `xcx.log`, `plan.txt`, `xcx.ini`, `input.txt` (the input script), the pictures. Emptied first; a folder that is not empty and was not made by `run_game.py` is refused. `--log <file>` puts the log elsewhere. |
+| `--fast-title`, `--script <file>` | The input script that gets from the title into the save: `tools/input/load_save_fast.txt` (as fast as the title allows), or another one. Default `tools/input/load_save.txt` (fixed times). |
+| `--save <backup>`, `--profile <dir>` | A folder of `build/save-backup` to swap into the profile copy, and the profile to copy (default `build/profile`). |
+| `--ini <file>` | The run's settings (default: a copy of the build's `xcx.ini`, or an empty one). The run writes only its copy. Test keys in it do nothing: they come from the environment (`--env`). |
+| `--expect <regex>`, `--reject <regex>` | Log lines that must, or must not, appear (repeatable). Each prints ok or FAIL with the line it matched. |
+| `--env KEY=VALUE` | More settings for the run, in its environment (repeatable): the way to give it test keys. |
+| `--timeout <s>` | Stop a run that never ends: default 1200 s with `--plan` (longer than one of the plan's own 900 s waits, so the game's line saying what it waited for usually comes first), none without. |
+| `--real-pad` | No virtual gamepad: the controllers, keyboard and mouse reach the run. |
+| `--mods` | Load the build's mod packages (`<build>/mods`, `XCX_MOD_DIR`). Without it the run gets an empty mod package folder, so the result does not depend on which packages are installed. Game-file mods already in the build's romfs index still apply. A run with `--seconds` or `--shot` loads no mod packages either way. |
+| `--show` | On Windows, open the window on top; by default it opens behind the other windows. On Linux it always opens in front. |
 
-```
-XCX_INI=~/tests/stick/xcx.ini XCX_FAKE_PAD=1 XCX_INPUT_SCRIPT=tools/input/load_save_fast.txt \
-XCX_MENU_TEST_CAL=~/tests/stick/plan.txt XCX_MENU_TEST_DIR=~/tests/stick/out ./xcx --profile ~/tests/stick/profile
-```
+The exit code is 124 when `--timeout` stopped the run, else the game's own when it is not 0 (on Linux, a game ended
+by signal n gives 128 + n, as in the shell), else 1 when a check failed, else 0. `--ini`, `--out`, `--real-pad` and
+`--mods` work only with `--plan`; without it the runner starts a `--seconds` run as before (no input but the script).
+
+To run without the runner (under a debugger, say), set what it sets: `XCX_MENU_TEST_CAL` (the plan),
+`XCX_MENU_TEST_DIR` (the run folder), `XCX_INI` (the run's settings), `XCX_FAKE_PAD=1`, `XCX_INPUT_SCRIPT`,
+`XCX_ASSUME_FOCUS=1`, `XCX_BACKGROUND_WINDOW=1` and `XCX_MOD_DIR` (an empty folder), with `XCX_INPUT` unset, then start
+`xcx.exe --profile <a profile copy>` (`./xcx` on Linux) in the build folder.
+
+`tools/input/plans/` has two to start from, each with its command line at the top: `menu_tour.txt` (each tab of the
+menu pictured, all but Cheats, which shows only with cheats on) and `stick_probe.txt` (the virtual gamepad's sticks
+through the deadzone).
 
 ## Cost when off
 
