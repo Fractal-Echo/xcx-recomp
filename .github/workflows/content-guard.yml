@@ -32,6 +32,9 @@ jobs:
         run: |
           python -m pip install numpy==2.5.4 lz4==4.4.5
           python tests/emit_cache_test.py -v
+      # tools/gather_changelog.py on sample files, and every changelog/<PR>.md in the repository parses. No game files.
+      - name: Changelog test
+        run: python tests/changelog_test.py -v
       # The game side of Day length and of Dawn and dusk / Night darkness, which only the whole game build links.
       # -Wno-bitwise-instead-of-logical: Ubuntu's clang warns on runtime/simd_fp.h (macro FOK, through host.h).
       - name: Compile the Day and night runtime files

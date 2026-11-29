@@ -59,6 +59,7 @@ int rt_grass_available(void);
 int rt_objlod_available(void);
 int rt_objlod_status(float *now_m, float *max_m, float *busy_ms, float *budget_ms);
 int rt_crowd_available(void);
+int rt_effects_available(void);   // vk_exec_draw.c: the Effects rows apply on this build
 }
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin and Cyrillic glyphs.
@@ -788,7 +789,7 @@ static void tab_graphics(float scale) {
     if (!crowd_ok) opt_disable_next(UI_MENU_NEEDS_GAME_200);
     row_crowd();
     opt_group(UI_MENU_EFFECTS_GROUP);   // the 2.0.0 update's effects (vk_exec_draw.c), in alphabetical order (English)
-    int fx_ok = grass_ok || crowd_ok || objlod_ok;
+    int fx_ok = rt_effects_available();   // the depth of field checks the same in code (vk_bokeh.c read_setting)
     static const UiTextId ao[] = {UI_MENU_AO_ORIGINAL, UI_MENU_AO_LIGHT, UI_MENU_AO_MEDIUM, UI_MENU_AO_STRONG};
     if (!fx_ok) opt_disable_next(UI_MENU_NEEDS_GAME_200);
     opt_choice("XCX_AO", UI_MENU_AO, ao, 4, UI_MENU_AO_DESC);
