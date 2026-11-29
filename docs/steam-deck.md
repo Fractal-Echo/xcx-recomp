@@ -9,8 +9,8 @@
    Steam as a non-Steam game.
 2. **Turn on one setting.** Open the settings menu (the View and Menu buttons together; Minus and Plus in the game's
    terms), go to the *Advanced* tab, turn on *GPU frame prep on its own thread*, then restart the game (save first,
-   then hold L1 + R1 + L2 + R2 for a second and answer Yes: it closes without saving). Or set it in the
-   `[performance]` section of `xcx.ini` beside `xcx`:
+   then hold L1 + R1 + L2 + R2 (L + R + ZL + ZR) for a second and answer Yes: it closes without saving). Or set it in
+   the `[performance]` section of `xcx.ini` beside `xcx`:
 
    ```ini
    [performance]
@@ -44,11 +44,12 @@
    ```
 
 With this setting the Deck holds its 40 fps limit in the open field and in New Los Angeles. Without it the Deck runs at
-about 37 and 33 fps, unevenly against the limit. It adds up to one frame of input latency (25 ms at 40 fps), and in
-the measurements below it draws 0.5 to 1.1 W more APU power at the same limit.
+about 37 and 33 fps, unevenly against the limit. By its design it adds up to one frame of input latency (25 ms at
+40 fps; not measured), and in the measurements below it draws 0.5 to 1.1 W more APU power at the same limit.
 
-For a longer battery, `fps_limit = 30` (*Frame rate limit* on the *Display* tab) holds 30 fps in both places with the
-setting off, at 10.3 to 10.4 W in the same measurements.
+To use less power, `fps_limit = 30` (*Frame rate limit* on the *Display* tab) holds 30 fps in both places with the
+setting off, at 10.3 to 10.4 W of APU power in the same measurements. That points to a longer battery, but battery
+drain itself is not measured yet.
 
 The row under *GPU frame prep on its own thread*, *Snapshot GPU data at submit* (`mirror_cow`), does nothing on the
 Deck: it snapshots the device-local mirrors a discrete GPU gets of the game's memory pools, and the Deck's integrated
