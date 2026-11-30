@@ -2265,7 +2265,7 @@ static int prepare_begin(int asked) {
 
 void gfx_shader_prepare_start(void) {
     // XCX_TEST_PREPARE_SHADERS (boot.c prewarm_main) sets the translator limit for its own run and back after it
-    const char *test = cfg_get("XCX_TEST_PREPARE_SHADERS");
+    const char *test = getenv("XCX_TEST_PREPARE_SHADERS");   // a test key: the environment only, as every test key
     // a --shot image must not depend on background work (rt_boot leaves the pipeline builds synchronous for it too)
     if (!cfg_bool("XCX_SHADER_PREPARE") || (test && !strcmp(test, "1")) || rt_config()->shot) return;
     prepare_begin(0);
