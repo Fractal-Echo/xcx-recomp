@@ -52,6 +52,7 @@
 #include "nvn_hmap.h"
 #include "platform/platform.h"
 #include "tex.h"
+#include "vk_exec.h"
 
 #define LOG_ONCE(...) do { static volatile int32_t once_; if (!plat_xchg32(&once_, 1)) rt_log(__VA_ARGS__); } while (0)
 
@@ -618,12 +619,17 @@ PFN_vkCmdPushDescriptorSetKHR vk_pipeline_push_fn(void) { return ensure_init() ?
 PFN_vkCmdPushDescriptorSetWithTemplateKHR vk_pipeline_push_tpl_fn(void) { return ensure_init() && P.tpl ? P.tpl_push : NULL; }
 PFN_vkUpdateDescriptorSetWithTemplate vk_pipeline_update_tpl_fn(void) { return ensure_init() && P.tpl ? P.tpl_update : NULL; }
 
+// The pipeline table keys on the mode (GKey.indep), but the draws' memos (vk_exec_draw.c PM, PMT) key on the draw state
+// alone: when the mode changes they are forgotten, or a draw would keep the pipeline built for the other layout (the
+// probe's shared-layout draw would compare the independent pipeline with itself).
 int vk_pipeline_set_indep(int on) {
     if (!ensure_init()) return 0;
     plat_mutex_lock(&P.lock);
     int was = P.indep;
     P.indep = on && vk_caps.gpl;
+    int changed = P.indep != was;
     plat_mutex_unlock(&P.lock);
+    if (changed) vk_exec_draw_forget_pipelines();
     return was;
 }
 

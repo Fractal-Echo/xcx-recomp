@@ -1855,6 +1855,7 @@ void plat_child_stop(PlatChild *c) {
 // and anything else keep the cores busy (the background pass ran about ten times slower on a loaded PC), and a game
 // draw that needs the shader it holds would wait with it. The pass's own threads already run below the game's.
 void plat_child_lower(PlatChild *c) { (void)c; }
+int plat_child_lowers(void) { return 0; }
 
 int plat_child_write(PlatChild *c, const void *data, size_t n) {
     DWORD put = 0;
