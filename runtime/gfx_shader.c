@@ -99,8 +99,9 @@ typedef struct {                                           // one translator chi
 
 // The background preparation's translations stay on disk only: with tl_private set, translate_one hands back the
 // shader it made or loaded without entering it in the memory cache, and sets tl_owned (the caller frees it). Kept in
-// memory, the ~25,000 seed variants would stay resident for the whole run though play draws few of them. Its requests
-// also go to translator children of their own (svc_get), lowered on Linux, where the threads stay at nice 0.
+// memory, the ~25,000 seed variants would stay resident for the whole run though play draws few of them. On Linux its
+// requests also go to translator children of their own (svc_get), lowered, where the threads stay at nice 0; on
+// Windows, where lowering does nothing, play and the pass share the children.
 static _Thread_local int tl_private, tl_owned;
 
 static struct {
