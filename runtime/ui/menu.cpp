@@ -355,7 +355,8 @@ extern "C" void menu_vk_release(void) {
 // XCX_MENU_TEST page shot after it shows the zip's path.
 // XCX_MENU_TEST_CAL=<plan file> (a test hook, test_hooks.h; docs/testing.md has every line): a test plan, one action
 // per line, all in one boot. It starts at presented frame 600 (XCX_MENU_TEST_CAL_AT changes it); after its last line
-// xcx.ini is written and the game quits, unless the plan says "stay". The user's input does not reach the menu while a
+// the test's XCX_INI is written (without one, no settings file is: cfg_hold_saves) and the game quits, unless the plan
+// says "stay". The user's input does not reach the menu while a
 // plan runs, unless it presses buttons itself (button, padpress, click: then the fake pad drives the menu). Lines:
 //   step <name> <what it checks>   a new step: logged ("menu: test step <i>/<n> <name>: <what>"), the menu opens on
 //                                  Controls (not after "nomenu"), and the step shows at the top left (plan_draw)
@@ -367,7 +368,7 @@ extern "C" void menu_vk_release(void) {
 //   pad <lx> <ly> <rx> <ry>        the fake pad's raw sticks from now on (XCX_FAKE_PAD, input_fake_pad_set)
 //   wobble <axis 0..3> <amp>       that axis alternates by +-amp every 3 frames (input_fake_pad_wobble)
 //   unplug, plug                   the fake pad goes away / comes back (input_fake_pad_plug)
-//   cal [nowait], calwait          the Calibrate button's action; the plan waits for it and the write to xcx.ini,
+//   cal [nowait], calwait          the Calibrate button's action; the plan waits for it and the settings write,
 //                                  or with nowait goes on at once (calwait waits later)
 //   clear                          what the Clear stick calibration button does
 //   world <seconds>                wait until that long after a save started loading (the title seen first)
@@ -559,7 +560,10 @@ static void row_gpu(void) {
         names[i + 1] = g_gpu_names[i];
     }
     if (TEST_HOOKS_ON()) {   // XCX_TEST_GPU_NAME shows as the first card's name (a long value in the column)
-        if (test_key_set("XCX_TEST_GPU_NAME") && g_gpu_n > 0) names[1] = cfg_get("XCX_TEST_GPU_NAME");
+        // Read through the settings, not the environment, so a plan's set lines can change it; only once the hooks
+        // are on, which only the environment can do (test_key_set), so an xcx.ini line alone does nothing.
+        const char *gpu = cfg_get("XCX_TEST_GPU_NAME");
+        if (gpu && *gpu && strcmp(gpu, "0") && g_gpu_n > 0) names[1] = gpu;
     }
     opt_choice_list("XCX_GPU_INDEX", UI_MENU_GPU, vals, names, g_gpu_n + 1, UI_MENU_GPU_DESC);
 }
@@ -2144,7 +2148,7 @@ struct PlanCmd { char op; char text[160]; int16_t ax[4]; TestPlanOp run; };
 // the hooks only while TestEngineHookItems is set, which only a running plan with padpress lines does.
 struct SeenItem { ImGuiID id; ImRect bb; char label[96]; };
 enum { SEEN_MAX = 4096 };
-static SeenItem g_seen[2][SEEN_MAX];
+static SeenItem (*g_seen)[SEEN_MAX];   // two buffers, allocated with the plan (plan_parse): about 950 KB
 static int g_nseen[2], g_seen_cur;
 
 #ifdef IMGUI_ENABLE_TEST_ENGINE
@@ -2160,7 +2164,7 @@ static void seen_frame(ImGuiContext *ctx) {
 void ImGuiTestEngineHook_ItemAdd(ImGuiContext *ctx, ImGuiID id, const ImRect &bb, const ImGuiLastItemData *) {
     seen_frame(ctx);
     int &n = g_nseen[g_seen_cur];
-    if (!id || n >= SEEN_MAX) return;
+    if (!id || !g_seen || n >= SEEN_MAX) return;
     SeenItem &s = g_seen[g_seen_cur][n++];
     s.id = id, s.bb = bb, s.label[0] = 0;
 }
@@ -2214,7 +2218,7 @@ static const SeenItem *seen_by_id(ImGuiID id) {
 }
 
 static struct {
-    PlanCmd cmd[PLAN_MAX];
+    PlanCmd *cmd;   // PLAN_MAX lines, allocated by plan_parse
     int n, pc, steps, step, cals;   // cals: calibrations so far in this step
     int first, total;               // the box and the log number the steps first.. of total (count line)
     uint64_t start, resume;         // the frame the plan starts; the frame it may go on
@@ -2257,7 +2261,14 @@ static double plan_secs(const char *s) {
 
 static void plan_parse(void) {
     if (!test_key_set("XCX_MENU_TEST_CAL")) return;
-    const char *path = cfg_get("XCX_MENU_TEST_CAL");
+    const char *path = test_key("XCX_MENU_TEST_CAL");
+    g_plan.cmd = (PlanCmd *)calloc(PLAN_MAX, sizeof *g_plan.cmd);
+    g_seen = (SeenItem (*)[SEEN_MAX])calloc(2, sizeof *g_seen);
+    if (!g_plan.cmd || !g_seen) {
+        rt_log("menu: test hook: no memory for the plan; the game quits");
+        test_hooks_request_quit();
+        return;
+    }
     FILE *f = fopen(path, "r");
     if (!f) {   // a run that waits for the plan's end would only time out
         rt_log("menu: test hook: cannot open XCX_MENU_TEST_CAL %s; the game quits", path);
@@ -2303,6 +2314,10 @@ static void plan_parse(void) {
             char key[96], *eq = strchr(c.text, '=');
             size_t kl = (size_t)(eq - c.text);
             while (kl && c.text[kl - 1] == ' ') kl--;
+            if (!kl || (kl == 4 && !strncasecmp(c.text, "XCX_", 4))) {
+                rt_log("menu: test hook: plan line %d: set has no key; left out", ln);
+                continue;
+            }
             const char *val = eq + 1;
             while (*val == ' ') val++;
             snprintf(key, sizeof key, "%.*s", (int)kl, c.text);
@@ -2363,7 +2378,7 @@ static void plan_parse(void) {
         g_plan.cmd[g_plan.n++] = c;
     }
     fclose(f);
-    const char *at = cfg_get("XCX_MENU_TEST_CAL_AT");
+    const char *at = test_key("XCX_MENU_TEST_CAL_AT");
     long long a = at ? atoll(at) : 0;
     g_plan.start = a > 0 ? (uint64_t)a : 600;
     if (g_plan.first < 1 || g_plan.total < g_plan.first + g_plan.steps - 1) g_plan.first = 1, g_plan.total = g_plan.steps;
@@ -2570,7 +2585,7 @@ static void plan_frame(uint64_t frame) {
         }
         case 'k': {
             const char *eq = strchr(c.text, '=');
-            char key[64], bare[64];
+            char key[104], bare[104];   // the parse keeps keys up to 95 characters (plan_parse), XCX_ added here
             snprintf(key, sizeof key, "%s%.*s", strncmp(c.text, "XCX_", 4) ? "XCX_" : "", (int)(eq - c.text), c.text);
             for (char *p = key; *p; p++) *p = (char)toupper((unsigned char)*p);
             snprintf(bare, sizeof bare, "%s", key + 4);   // cfg_reset takes keys without XCX_
@@ -2765,7 +2780,7 @@ static void plan_frame(uint64_t frame) {
     plan_step_done();
     g_plan.done = 1;
     if (ImGuiContext *ctx = ImGui::GetCurrentContext()) ctx->TestEngineHookItems = false;   // also with "stay"
-    opt_save_soon();   // the plan's last settings go to xcx.ini before the game quits
+    opt_save_soon();   // the plan's last settings go to XCX_INI before the game quits (held without it: cfg.h)
     g_save_pending = 1;
 }
 
@@ -2816,8 +2831,10 @@ static void plan_after_frame(bool open, const char **shot) {
     }
     static bool quit;
     if (g_plan.done && !g_plan.stay && !g_save_pending && !quit) {
-        if (cfg_last_save_ok()) rt_log("menu: test hook: the plan ended and xcx.ini was written; the game quits");
-        else rt_log("menu: test hook: the plan ended, but xcx.ini could not be written; the game quits");
+        if (cfg_saves_held()) rt_log("menu: test hook: the plan ended; no XCX_INI, so no settings file was written; "
+                                     "the game quits");
+        else if (cfg_last_save_ok()) rt_log("menu: test hook: the plan ended and XCX_INI was written; the game quits");
+        else rt_log("menu: test hook: the plan ended, but XCX_INI could not be written; the game quits");
         quit = true;
         test_hooks_request_quit();
     }

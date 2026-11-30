@@ -322,7 +322,7 @@ static int fake_attach(void) {
 static void fake_start(void) {
     fake_state = -1;
     if (!test_key_set("XCX_FAKE_PAD")) return;
-    const char *path = cfg_get("XCX_FAKE_PAD");
+    const char *path = test_key("XCX_FAKE_PAD");
     FILE *f = strcmp(path, "1") ? fopen(path, "r") : NULL;
     if (strcmp(path, "1") && !f) { rt_log("input: cannot open XCX_FAKE_PAD %s", path); return; }
     char line[257];   // 254 characters and a line end (CR LF) and the end of the string
@@ -338,7 +338,8 @@ static void fake_start(void) {
         if (h) *h = 0;
         double at;
         long v[4];
-        if (sscanf(line, "%lf %ld %ld %ld %ld", &at, &v[0], &v[1], &v[2], &v[3]) != 5 || at < 0) continue;
+        if (sscanf(line, "%lf %ld %ld %ld %ld", &at, &v[0], &v[1], &v[2], &v[3]) != 5) continue;
+        if (!(at >= 0 && at < 1e15)) continue;   // NaN fails every compare, so test the range this way round
         if (fake_n == cap) {
             cap = cap ? cap * 2 : 64;
             FakeEv *grown = realloc(fake_ev, (size_t)cap * sizeof *fake_ev);

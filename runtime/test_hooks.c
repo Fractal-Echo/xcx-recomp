@@ -27,10 +27,11 @@ int g_test_hide_ui;
 
 static int value_set(const char *v) { return v && *v && strcmp(v, "0"); }
 
-int test_key_set(const char *name) {
-    // XCX_INI picks the file the other keys come from, so only the environment can set it (cfg.c find_ini)
-    return value_set(strcmp(name, "XCX_INI") ? cfg_get(name) : getenv(name));
-}
+// Test keys come from the environment only, never from xcx.ini: a line in a player's xcx.ini must not turn on a hook
+// that takes over the controller or writes settings (cfg_get also reads the file).
+const char *test_key(const char *name) { return getenv(name); }
+
+int test_key_set(const char *name) { return value_set(getenv(name)); }
 
 void test_hooks_init(void) {
 #ifndef XCX_NO_TEST_HOOKS
@@ -52,7 +53,8 @@ void test_hooks_init(void) {
 #ifndef XCX_NO_TEST_HOOKS
     if (g_test_hooks) {
         rt_log("test hooks: on (%s)", on);
-        g_test_hide_ui = test_key_set("XCX_HIDE_UI");
+        if (!test_key_set("XCX_INI")) cfg_hold_saves();   // the file is the player's: write nothing to it
+        __atomic_store_n(&g_test_hide_ui, test_key_set("XCX_HIDE_UI"), __ATOMIC_RELAXED);
     }
 #endif
 }
@@ -147,8 +149,8 @@ int test_hooks_ui_hidden(const void *target_mem) {
 
 void test_hooks_set_hide_ui(int on) {
     // the plan runs in the present, the same thread that prepares the draws (with or without replay_async)
-    g_test_hide_ui = on;
+    __atomic_store_n(&g_test_hide_ui, on, __ATOMIC_RELAXED);
     rt_log("test hooks: hide ui %s", on ? "on (the game's UI draws are skipped)" : "off");
 }
 
-int test_hooks_hide_ui_on(void) { return g_test_hide_ui; }
+int test_hooks_hide_ui_on(void) { return __atomic_load_n(&g_test_hide_ui, __ATOMIC_RELAXED); }

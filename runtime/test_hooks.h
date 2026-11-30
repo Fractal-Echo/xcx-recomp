@@ -26,9 +26,11 @@ extern int g_test_hooks;   // 1 when any key of a runtime/cfg_rows/test_*.inc fi
 
 // main.c, once the settings are read and the log is open: sets g_test_hooks and logs the keys that set it.
 void test_hooks_init(void);
-// A test key is set when its value is anything but empty or "0" (XCX_INI: in the environment only). Every hook asks
-// this, so a key means the same everywhere.
-int test_key_set(const char *name);
+// A test key is set when its value in the environment is anything but empty or "0"; test keys are never read from
+// xcx.ini. Every hook asks this, so a key means the same everywhere. Without XCX_INI, a run with the hooks on writes
+// no settings file at all (cfg_hold_saves).
+int test_key_set(const char *name);       // set in the environment, to anything but "" or "0"
+const char *test_key(const char *name);   // its value from the environment, or NULL
 
 // Once per presented frame, behind TEST_HOOKS_ON() (boot.c rt_frame_presented, on the guest render thread): the frame
 // functions below, in the order they were added. Returns 1 when a test asks the game to quit (the plan ended).
@@ -48,8 +50,9 @@ void test_plan_op(const char *name, TestPlanOp run);
 TestPlanOp test_plan_find(const char *name);
 
 // 1 once a save is loading or loaded: the game has shown the title and then started reading the world's files. Unlike
-// romfs_game_in_world (which counts "not known yet" as in the world), it waits for the title first. Meaningful only
-// while the test hooks are on (test_hooks_frame watches for the title).
+// romfs_game_in_world (which counts "not known yet" as in the world), it waits for the title first. Each call that
+// finds the game outside the world records the title, so a caller that asks from the start sees the change: the test
+// hooks at every present, and the input script's "every ... until world" lines in any build.
 int test_world_loaded(void);
 
 // Hide the game's UI (XCX_HIDE_UI=1, or the plan's "hideui on|off"): XCX draws its whole UI into the image it presents,

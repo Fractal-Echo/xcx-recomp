@@ -9,9 +9,11 @@ They are built into every build and cost nothing while no test key is set (see [
 
 ## Turning them on
 
-Every key in a `runtime/cfg_rows/test_*.inc` file is a test key. Setting any of them (to anything but empty or `0`, in
-the environment or the `xcx.ini` the run reads; `XCX_INI` in the environment only) turns the test hooks on for that
-run, and the log says so:
+Every key in a `runtime/cfg_rows/test_*.inc` file is a test key. Setting any of them in the environment (or with
+`--set`, which sets it there) to anything but empty or `0` turns the test hooks on for that run. Test keys are read
+from the environment only, never from `xcx.ini`: the fake pad takes over the controls and the menu, so a line in a
+player's `xcx.ini` must not be able to turn it on. The one value read through the settings is `XCX_TEST_GPU_NAME`,
+once the hooks are on, so a plan's `set` line can change it. The log says when the hooks are on:
 
 ```
 test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
@@ -19,14 +21,14 @@ test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
 
 | Key | What it does |
 |---|---|
-| `XCX_INI=<file>` | Read and write that file instead of `xcx.ini` next to `xcx.exe`, so a test that changes settings leaves the player's file alone. Environment only: it picks the file the other keys come from. |
+| `XCX_INI=<file>` | Read and write that file instead of `xcx.ini` next to `xcx.exe`, so a test that changes settings leaves the player's file alone. Without it, a run with the test hooks on writes no settings file at all: whatever changes a setting (a plan line, a menu row, F11's window size), the change holds for that run only, and the log says so once. |
 | `XCX_FAKE_PAD=1` | An SDL virtual gamepad stands in for a controller. Real controllers are ignored, and so are the keyboard and the mouse, by the game's controls and by the menu (F1, Esc, F10 and F2 do nothing), so a person at the machine does not steer the run. F11 still switches the window mode, and typing still reaches the game's own text entry. Its sticks rest until the plan moves them. |
 | `XCX_FAKE_PAD=<file>` | The same, with stick positions from a file: lines `<frame> <lx> <ly> <rx> <ry>` (raw SDL axes, -32768..32767, y down), each from that presented frame on, in any order. |
 | `XCX_MENU_TEST_CAL=<file>` | A test plan (below). |
 | `XCX_MENU_TEST_CAL_AT=<frame>` | The presented frame the plan starts at (default 600). |
 | `XCX_MENU_TEST_DIR=<folder>` | Where the plan's pictures go (default: the current folder). A diagnostics key, not a test key: it does not turn the hooks on by itself. |
 | `XCX_MENU_GEOM=1` | Log each menu row's value column as drawn (`menu: row geom <key>: ...`); the plan's `click` needs it. |
-| `XCX_TEST_GPU_NAME=<text>` | The first graphics card shows under this name, to see a long value in the menu. |
+| `XCX_TEST_GPU_NAME=<text>` | The first graphics card shows under this name, to see a long value in the menu. Read through the settings once the hooks are on, so a plan's `set` line can change it during the run. |
 | `XCX_HIDE_UI=1` | Skip the game's UI draws (HUD, minimap, prompts) and the plan's box, for clean pictures. |
 
 The menu's older test switches (`XCX_MENU_TEST`, `XCX_MENU_TEST_SET`, `XCX_BUG_REPORT_TEST`, `XCX_SWKBD_TEST`) and the
@@ -39,8 +41,8 @@ into the first save as fast as the title allows (a press `every` few ticks `unti
 
 A plan is a text file, one action per line. A `#` at the start of a line, or one with a blank on each side, starts a
 comment; a `#` inside a name (`##reset`, `KEY#cell`) is part of it. It runs in one boot: from its start frame, each
-line runs once the one before it is done. After the last line `xcx.ini` (the test's `XCX_INI`) is written and the
-game quits, unless the plan says `stay`. Each step shows in a box at the top left (title, step number, what it checks,
+line runs once the one before it is done. After the last line the test's `XCX_INI` is written (without `XCX_INI`, no
+settings file is) and the game quits, unless the plan says `stay`. Each step shows in a box at the top left (title, step number, what it checks,
 and the live values of the `show` keys), and the log says what each line did, so a test reads its result from the log
 and its pictures. A plan needs no `step` line; without one nothing is shown.
 
@@ -116,7 +118,10 @@ they hook into a hot path, the same pattern as the function profiler's `FN_ENTER
 `TEST_HOOKS_ON()` tests a global set once at start-up (`runtime/test_hooks.c`). `tests/test_hooks_gate_test.py` (run
 by the content guard workflow) fails when hook code is reached without it, so a later hook cannot add a cost
 unnoticed; ImGui's checks are its own and sit outside that test (they run only while the F1 menu or another overlay is
-drawn). The item hooks ImGui calls are implemented in `runtime/ui/menu.cpp`; ImGui's separate test engine is not used.
+drawn). They are the one part of the hooks that our switch does not gate: ImGui's item hooks are a compile-time
+choice, and `padpress` needs them in the same build players run, so the default build keeps them. Their cost is
+ImGui's flag test per item while the menu or an overlay is drawn. The item hooks ImGui calls are
+implemented in `runtime/ui/menu.cpp`; ImGui's separate test engine is not used.
 `tools/build_game.py --no-test-hooks` makes the test the constant 0, so the compiler drops every site, builds ImGui
 without its hooks and leaves `XCX_INI` unread; the hook functions themselves are still compiled, with nothing calling
 them. A run with a test key set then logs that the build has no test hooks.

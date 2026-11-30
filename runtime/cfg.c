@@ -626,7 +626,7 @@ static char ini_path[1024];
 static int find_ini(void) {
     if (ini_path[0]) return 1;
     // Test hook (test_hooks.h): XCX_INI=<file> reads and writes that file instead, so an unattended test that changes
-    // settings leaves the player's xcx.ini alone. The environment only: it picks the file the other keys come from.
+    // settings leaves the player's xcx.ini alone. From the environment, as every test key is.
 #ifndef XCX_NO_TEST_HOOKS
     const char *over = getenv("XCX_INI");
     if (over && *over && strcmp(over, "0")) {   // set as every test key is (test_hooks.c test_key_set)
@@ -644,7 +644,18 @@ static int find_ini(void) {
     return 1;
 }
 
+static int saves_held;
+
+void cfg_hold_saves(void) { __atomic_store_n(&saves_held, 1, __ATOMIC_RELEASE); }
+int cfg_saves_held(void) { return __atomic_load_n(&saves_held, __ATOMIC_ACQUIRE); }
+
 int cfg_save(void) {
+    if (cfg_saves_held()) {
+        static int logged;
+        if (!__atomic_exchange_n(&logged, 1, __ATOMIC_RELAXED))
+            rt_log("cfg: test hooks on without XCX_INI: settings changes hold for this run, xcx.ini is not written");
+        return 1;
+    }
     if (find_ini()) return cfg_save_to(ini_path);
     __atomic_store_n(&save_ok, 0, __ATOMIC_RELEASE);
     return 0;
