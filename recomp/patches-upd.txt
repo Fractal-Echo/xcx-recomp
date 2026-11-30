@@ -234,6 +234,14 @@ site xcx60 main 304dd0 1e3e1001 @page:x9 bd404d21 1e214021
 # page's +0x4c, which leaves a speed the event sets itself. x9 is free there: the next read of x9 follows its reload at
 # main+0x2eaf0.
 site xcx60 main 2ea58 1e204100 @page:x9 bd404d20 1e201900
+# One more 1.0 where an event step belongs (#264, #265): while an event runs (the global flag byte's low 3 bits, as at
+# main+0x2b2b84), an actor list update (main+0x2cbb60, reached from the event manager's late update) hands each actor
+# two steps, the frame step it got and an event step of 1.0 per update (or the clock's skipped frames + 1.0). Actors
+# pass the event step on to the animation update above, so with the divide there their animations ran at 1 / (30 /
+# frame rate) times their speed: the Skell walking past the party after the barracks in Chapter 1 crossed the shot
+# about 4 times as fast at 120 fps and left it early. The 1.0 is the patch page's +0x4c (30 / frame rate); the skipped
+# frames are already 30 fps frames. x9 is not used in the function.
+site xcx60 main 2cbba8 1e2e1001 @page:x9 bd404d21
 # The event scripts' frame wait (#106): the script builtin frame(n) (main+0x3f4a40) keeps n 30 fps frames as n * 4096
 # in its slot and takes 4096 off per update (main+0x3f4a8c), resuming the script when the count runs out. Scripts time
 # overlays and steps of a scene with it (openChapterTitle, frame(n), closeChapterTitle), so above 30 fps the Chapter
