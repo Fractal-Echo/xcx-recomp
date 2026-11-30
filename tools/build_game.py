@@ -102,6 +102,10 @@ SDL3_DLLS = [UCRT / 'SDL3.dll', UCRT / 'libiconv-2.dll', UCRT / 'libopus-0.dll']
 GEN_FLAGS = ['-O1', '-fno-strict-aliasing', '-Wno-return-type', '-Wno-unused-label', '-fvisibility=hidden',
              '-march=x86-64-v3']
 RT_FLAGS = ['-O2', '-g', '-Wall', '-fno-strict-aliasing', '-march=x86-64-v3']
+# The test hooks (runtime/test_hooks.h): Dear ImGui's item hooks, which ui/menu.cpp implements so a test plan can find
+# a menu item by its label (ImGui calls them only while a plan runs). --no-test-hooks builds without any test hook:
+# XCX_NO_TEST_HOOKS makes TEST_HOOKS_ON() the constant 0, which removes every hook site.
+TEST_HOOK_FLAGS = ['-DIMGUI_ENABLE_TEST_ENGINE']
 CPU_LEVELS = ('x86-64-v3', 'x86-64-v2')
 
 # Profile-guided optimisation (--pgo), adapted from TotK PC Recomp tools/build_game.py set_pgo (MIT). Both modes compile
@@ -787,11 +791,14 @@ def main():
                     help='profile-guided optimisation, generated code at -O2: gen builds an instrumented xcx.exe '
                          '(needs --toolchain on Windows: MSYS2 clang ships no profile runtime); FILE builds with that '
                          '.profdata (tools/pgo.py merge)')
+    ap.add_argument('--no-test-hooks', action='store_true',
+                    help='build without the test hooks (runtime/test_hooks.h): every hook site compiled out')
     ap.add_argument('--cpu', choices=CPU_LEVELS, default=CPU_LEVELS[0],
                     help=f'x86-64 level to compile for (default {CPU_LEVELS[0]}; x86-64-v2 for CPUs without AVX2)')
     args = ap.parse_args()
     for flags in (GEN_FLAGS, RT_FLAGS):
         flags[flags.index('-march=x86-64-v3')] = f'-march={args.cpu}'
+    RT_FLAGS.extend(['-DXCX_NO_TEST_HOOKS'] if args.no_test_hooks else TEST_HOOK_FLAGS)
 
     gen = (args.gen or ROOT / 'generated' / args.version).resolve()
     out = (args.out or ROOT / 'build' / args.version).resolve()

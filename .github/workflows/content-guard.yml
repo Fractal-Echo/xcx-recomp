@@ -44,6 +44,10 @@ jobs:
       # tools/gather_changelog.py on sample files, and every changelog/<PR>.md in the repository parses. No game files.
       - name: Changelog test
         run: python tests/changelog_test.py -v
+      # Every call into the test hooks is behind TEST_HOOKS_ON() (runtime/test_hooks.h), so they cost nothing while no
+      # test key is set. No game files.
+      - name: Test hooks gate test
+        run: python tests/test_hooks_gate_test.py -v
       # The game side of Day length and of Dawn and dusk / Night darkness, which only the whole game build links.
       # -Wno-bitwise-instead-of-logical: Ubuntu's clang warns on runtime/simd_fp.h (macro FOK, through host.h).
       - name: Compile the Day and night runtime files
