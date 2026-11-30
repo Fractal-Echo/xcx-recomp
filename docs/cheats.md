@@ -19,6 +19,18 @@ stores after the count that empty the item's slot when the stack is no larger th
 The runtime embeds it and every install builds its code cheats into the game, so they need no files and no extra
 setup run. Values a cheat set stay where they are when it is switched off.
 
+The button cheats act only while their buttons are held, and their names give the buttons their codes test:
+
+- Hover: hold ZL to stay at the current height; while holding it, each press of B goes up a step and each press of X
+  goes down one. Moon Jump lifts while ZR is held.
+- Item cheats: open Intel > Inventory and put the cursor on the item (the code notes the item under the cursor).
+  Change Item Quantity: hold ZL + ZR and push the right stick up (+1 about 12 times a second) or down; ZL + ZR + R3 + Y
+  deletes the item. Augment slots: hold ZL + R3, then Y gives a weapon 6 slots and A gives armor 4; Y and A also do
+  what they do on that screen. Custom Augments: hold ZL + ZR + L + R. The slot cheats also clear the item's current
+  additional effects. The list shows the new count or slots once the cursor leaves the item and comes back.
+- Skell Frame 4 Slots (ZL + L3 + Y) and Skell Model Excavator Lv60 (ZL + L3 + X) act on the Skell frame the cursor
+  was last on.
+
 Silver Chests Always and Gold Chests Always carry a warning: during a mission they can turn the chest that holds the
 mission's key item into another one, and the mission then cannot be finished on that save. Use them in free play only.
 
@@ -62,9 +74,11 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
   code is built in at the cheat's site, with its own branches (if/else, loops, more than one way back), `adrp`, and a
   call or a jump back out as its last instruction. A cave that ends by calling a function of the build it was written
   for, in place of the call it replaced, calls this build's function instead (Max Arts and Skills).
-- Button cheats (`8` opcode around the code writes) act only while their buttons are held.
+- Button cheats (`8` opcode around the code writes) act only while their buttons are held. A cheat that waits for
+  L + R + ZL + ZR together (Custom Augments) gets them: while it is switched on, holding the four does not open the
+  Quit Game prompt, which would keep them from the game and the cheats.
 - Cheats that mix code changes with other opcodes (button conditions, data the cave and the cheat share, such as
-  Hover or the item cheats on ZL + ZR) run in the interpreter, which keeps their code changes aside: each state of the
+  Hover or the item cheats) run in the interpreter, which keeps their code changes aside: each state of the
   code they can write is a patch set, and the one that matches what the cheat last wrote is on.
 - A cheat the setup can't build in shows as unavailable, with the reason: a call in the middle of a cave, or code
   changes with too many states.
