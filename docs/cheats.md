@@ -12,12 +12,18 @@ Cheats change the running game, and the game saves what it finds in memory. Back
 
 For the 2.0.0 update (build `EC4ED46BBC4A9EBB`) the recomp carries the community cheat list for 1.0.2, whose
 addresses 2.0.0 keeps: codes by pspmaster, TomSwitch, ranma99vn, Nic87, zzpong and WiduraGoez, collected by Muezaa.
-The names were cleaned up for the menu; the codes are unchanged, except two. Max Funds is the recomp's own: it sets
+The names were cleaned up for the menu; the codes are unchanged, except four. Max Funds is the recomp's own: it sets
 Funds to 99,999,999, the game's cap, once a save is loaded. Items Not Used Up in Battle or Upgrades also skips the two
 stores after the count that empty the item's slot when the stack is no larger than the amount used, so a stack of one
 (often the case with Skell battle items) stays as well. The list is `tools/data/cheats/EC4ED46BBC4A9EBB.txt`.
 The runtime embeds it and every install builds its code cheats into the game, so they need no files and no extra
 setup run. Values a cheat set stay where they are when it is switched off.
+
+The other two, Silver Chests Always and Gold Chests Always, let the game roll the chest's color first. A gold or silver
+chest draws its gear and key (precious) items from the enemy's row for that color, and a mission target can keep its
+key item in one of those rows only. So a chest whose rolled row holds a key item keeps the rolled color, and every
+other chest, a bronze one or no chest at all included, gets the cheat's color. With both on, Silver Chests Always
+wins.
 
 The button cheats act only while their buttons are held, and their names give the buttons their codes test:
 
@@ -30,9 +36,6 @@ The button cheats act only while their buttons are held, and their names give th
   additional effects. The list shows the new count or slots once the cursor leaves the item and comes back.
 - Skell Frame 4 Slots (ZL + L3 + Y) and Skell Model Excavator Lv60 (ZL + L3 + X) act on the Skell frame the cursor
   was last on.
-
-Silver Chests Always and Gold Chests Always carry a warning: during a mission they can turn the chest that holds the
-mission's key item into another one, and the mission then cannot be finished on that save. Use them in free play only.
 
 ## Cheat files
 
