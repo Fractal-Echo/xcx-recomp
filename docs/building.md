@@ -90,6 +90,15 @@ From the repository root, in PowerShell. Every step that depends on the game ver
    `--patches` builds in the frame-rate, resolution and other patch sets, switchable at run time. The link copies
    `SDL3.dll`, `libiconv-2.dll` and `libopus-0.dll` next to the exe.
 
+   To lift again and again into the same `generated\<ver>`, add `--emit-cache` to every lift: gen.py then emits only
+   the chunks whose inputs changed since the last lift with it, and keeps the rest. On 2.0.0 that is
+   about 1 s with nothing changed and 3-6 s after a patch edit, against a full lift of 18 s on a 16-core CPU (AMD
+   Ryzen 9 9950X3D) or 25 s on an 8-core one (Ryzen 7 7800X3D). Each module folder
+   gets `.emit-cache.json`, which keys every chunk on the generator's code, options and Python and numpy versions, the
+   module's bytes and function starts, the chunk's functions, and the patch sites and spin waits in its address range
+   with their set numbers. A chunk file changed or deleted since the last lift is emitted again. The output is the
+   same as a full lift's; a lift without the option emits everything, as before. Run one lift at a time per folder.
+
 6. Prepare the shaders (once per build folder and translator). The seed is every shader of the game's data archive
    in its default variant, and each vertex shader also with the motion-vector translation and with vertex input 1 as
    an unsigned integer, the variants play meets (`tools/shader_census.py` reads the archive; about 15 s for 12,813

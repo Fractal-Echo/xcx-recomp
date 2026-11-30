@@ -60,6 +60,7 @@ int rt_grass_available(void);
 int rt_objlod_available(void);
 int rt_objlod_status(float *now_m, float *max_m, float *busy_ms, float *budget_ms);
 int rt_crowd_available(void);
+int rt_effects_available(void);   // vk_exec_draw.c: the Effects rows apply on this build
 }
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin and Cyrillic glyphs.
@@ -789,7 +790,7 @@ static void tab_graphics(float scale) {
     if (!crowd_ok) opt_disable_next(UI_MENU_NEEDS_GAME_200);
     row_crowd();
     opt_group(UI_MENU_EFFECTS_GROUP);   // the 2.0.0 update's effects (vk_exec_draw.c), in alphabetical order (English)
-    int fx_ok = grass_ok || crowd_ok || objlod_ok;
+    int fx_ok = rt_effects_available();   // the depth of field checks the same in code (vk_bokeh.c read_setting)
     static const UiTextId ao[] = {UI_MENU_AO_ORIGINAL, UI_MENU_AO_LIGHT, UI_MENU_AO_MEDIUM, UI_MENU_AO_STRONG};
     if (!fx_ok) opt_disable_next(UI_MENU_NEEDS_GAME_200);
     opt_choice("XCX_AO", UI_MENU_AO, ao, 4, UI_MENU_AO_DESC);
@@ -1274,7 +1275,7 @@ static bool shader_buttons(void) {      // true: the clear button wants its conf
         if (g_prep_note == GFX_PREPARE_UNAVAILABLE)
             snprintf(state, sizeof state, "%s", menu_text(UI_MENU_SHADER_PREPARE_STATE_UNAVAILABLE));
     }
-    if (opt_button("shader_prepare_now", UI_MENU_SHADER_PREPARE_NOW, UI_MENU_SHADER_PREPARE_NOW_DESC, state)) {
+    if (opt_button("##shader_prepare_now", UI_MENU_SHADER_PREPARE_NOW, UI_MENU_SHADER_PREPARE_NOW_DESC, state)) {
         g_prep_note = gfx_shader_prepare_now();
         g_prep_note_until = plat_now_ns() + 4000000000ull;
         rt_log("menu: Prepare shaders now: %s", g_prep_note == GFX_PREPARE_STARTED ? "started"
@@ -1284,7 +1285,7 @@ static bool shader_buttons(void) {      // true: the clear button wants its conf
                                                                                      : "not available");
     }
     if (g_clear_pending < 0) g_clear_pending = gfx_shader_cache_clear_pending();
-    if (opt_button("shader_clear", UI_MENU_SHADER_CLEAR, UI_MENU_SHADER_CLEAR_DESC,
+    if (opt_button("##shader_clear", UI_MENU_SHADER_CLEAR, UI_MENU_SHADER_CLEAR_DESC,
                    g_clear_failed && plat_now_ns() < g_clear_failed_until ? menu_text(UI_MENU_SHADER_CLEAR_FAILED)
                    : g_clear_pending                                     ? menu_text(UI_MENU_SHADER_CLEAR_PENDING)
                                                                          : "")) {
@@ -1324,7 +1325,7 @@ static void shader_clear_confirm(bool ask) {
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) close = true;
     if (close) {
         ImGui::CloseCurrentPopup();
-        opt_focus_key("shader_clear");
+        opt_focus_key("##shader_clear");
     }
     ImGui::EndPopup();
 }

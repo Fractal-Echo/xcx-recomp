@@ -340,13 +340,16 @@ For a test build, push a tag `test-<name>` on the commit to try (`git tag test-i
 test-issue123`), or start the Release workflow on a branch from the Actions tab (`gh workflow run release.yml --ref
 <branch>`). Either only builds and checks: no draft release is made. The packages are the run's artifacts, named
 `XCX-Setup-test-<name>-windows.zip`, `XCX-Setup-test-<name>-linux.AppImage` and `-linux.tar.gz` for a tag (the `VERSION` for a run
-started by hand); link the run in the issue for the reporter.
+started by hand); link the run in the issue for the reporter. `python tools/gather_changelog.py --since <previous
+test tag>` prints what the build adds since that tag, for its "New since" notes; it changes no files.
 
 For a release:
 
-1. On the release branch, bump `VERSION` and push.
+1. On the release branch, bump `VERSION`, run `python tools/gather_changelog.py --release <VERSION>`, commit and push.
+   The script prints the release notes from the `changelog/<PR>.md` files (grouped by area, in the release notes'
+   order), adds them to the top of `CHANGELOG.md` and deletes the gathered files ([changelog/README.md](../changelog/README.md)).
 2. Tag that commit `v<VERSION>` and push the tag. A tag that differs from `VERSION` stops the run. A passing run
-   creates a draft release with the three packages and generated notes.
+   creates a draft release with the three packages and generated notes; put the printed notes above them and edit.
 3. Prove the packages locally. `--prove` reads `generated/upd`, `build/extracted/upd` and `build/upd/shaders`, which are
    game-derived, so it never runs on a runner. Its shader probes need a census: make one once, from the shaders a local
    2.0.0 build met in play (`build/upd/shader-programs.bin`). Download both packages from the draft, then:

@@ -197,6 +197,15 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(e.exception.id, 'state.newer_format')
 
 
+class LayoutTest(unittest.TestCase):
+    def test_linux_dev_layout_builds(self):
+        # Built on every system, so a field Layout drops is caught on Windows too; it only reads VERSION and git.
+        from installer import layout
+        lay = layout.dev_layout_posix(ROOT)
+        self.assertTrue(lay.dev)
+        self.assertEqual(lay.ini_example, ROOT / 'xcx.ini.example')
+
+
 class IniTest(unittest.TestCase):
     EXAMPLE = '[display]\n# vk_present = mailbox\n\n[language]\n# locale = en-US\n# lang = en-US\n# x = 1\n'
 
