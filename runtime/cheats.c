@@ -657,6 +657,21 @@ void cheats_keys(uint64_t buttons) {
     plat_mutex_unlock(&lock);
 }
 
+int cheats_wait_for(uint64_t buttons) {
+    if (!started || !allowed) return 0;
+    int on = 0;
+    plat_mutex_lock(&lock);
+    for (int i = 0; i < nsources && !on; i++)
+        for (int k = 0; k < sources[i].cheats.count && !on; k++) {
+            const Cheat *c = &sources[i].cheats.cheats[k];
+            uint32_t held = sources[i].code[k].buttons;   // a key cheat's set
+            on = c->enabled && (c->state == CHEAT_PATCHED ? held && (held & buttons) == buttons
+                                                          : c->state == CHEAT_OK && cheat_waits_for(c, buttons));
+        }
+    plat_mutex_unlock(&lock);
+    return on;
+}
+
 int cheats_count(void) {
     int n = 0;
     for (int i = 0; i < nsources; i++) n += sources[i].cheats.count;
