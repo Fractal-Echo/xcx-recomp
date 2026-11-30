@@ -201,6 +201,8 @@ Before a commit:
 - `python tools/check_content.py --staged`: nothing game-derived is staged. CI runs the same check;
   `git config core.hooksPath .githooks` runs it before each local commit and refuses pushes to `master` or `main`.
 - `build\<ver>\xcx.exe --selftest`: layout, dispatch table and host-function registry, without game files.
+- `python tests/test_hooks_gate_test.py`: every test hook is reached only behind `TEST_HOOKS_ON()`, so the hooks cost
+  nothing while off ([testing.md](testing.md)). `tools/build_game.py --no-test-hooks` builds without them.
 
 The lifter (`recomp/`) and the CPU headers (`runtime/cpu.h`, `runtime/simd.h`) are checked against Unicorn. Every lifter
 change passes these, all run with `.venv`:
