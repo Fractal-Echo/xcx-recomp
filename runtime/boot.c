@@ -408,7 +408,7 @@ static void prewarm_main(void *arg) {
     (void)arg;
     vk_pipeline_prewarm();
     gfx_shader_prepare_start();   // its own thread: the guest does not wait for it
-    const char *prep = cfg_get("XCX_TEST_PREPARE_SHADERS");   // Task 2.3 test hook; Task 2.6 builds the preparation
+    const char *prep = getenv("XCX_TEST_PREPARE_SHADERS");   // Task 2.3 test hook; Task 2.6 builds the preparation
     if (prep && !strcmp(prep, "1")) {
         int cpus = (int)plat_cpu_count();
         gfx_shader_prepare_recorded(cpus, cpus / 2 > 16 ? 16 : cpus / 2 < 1 ? 1 : cpus / 2);
