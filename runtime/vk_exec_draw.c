@@ -132,6 +132,9 @@ static struct {
     VkDescriptorSetLayout ds_last_layout[2];
     int ds_pushed[2];                    // set number holds the push of DS.psig under ds_layout
     int res_valid;                       // the graphics sets bound hold what the inputs in RS give (bind_resources)
+    const uint8_t *fx_c1;                // the effect constants last narrowed (fx_c1_info) and where the copy lives
+    VkBuffer fx_buf;
+    VkDeviceSize fx_off;
 } B;
 
 // Contents of B.ds_last: the set's packed descriptors (VkDescSlot), which with its layout determine every write. A draw
@@ -889,6 +892,31 @@ static void limits_init(void) {
 static int mo_ovr_on;
 static VkDescriptorBufferInfo mo_ovr[2][32];   // [vertex, fragment][slot]; buffer 0: not replaced
 
+// The effects' vertex shaders (particles, the hologram rings and panels over items, the markers over NPCs) place a
+// camera-facing quad by adding its corners to the projected centre in clip space, scaled by the compiler constants
+// c1[0].x and c1[0].y: 1/1280 and 1/720, so a corner offset counts in pixels of a 1280x720 frame. Those are baked into the
+// shader for 16:9, and on a wider frame each quad came out wider by the frame's ratio over 16:9: round rings drew as
+// ovals and the text panels stretched (#275). The copy bound here keeps c1[0].y and scales c1[0].x by 16:9 over the
+// frame's ratio, so a corner is as many pixels across as up, as at 16:9. The shaders are known by their first three
+// constants, these two and 0.001 (a depth clamp); at 16:9 or narrower they keep their own.
+static int fx_c1_info(VkExec *ex, const uint8_t *c1, uint32_t n, VkDescriptorBufferInfo *out) {
+    static const uint32_t sig[3] = {0x3a4ccccd, 0x3ab60b61, 0x3a83126f};   // 1/1280, 1/720, 0.001
+    if (n < sizeof sig || n > 0x1000 || memcmp(c1, sig, sizeof sig)) return 0;
+    unsigned o[2], scene[2];
+    res_sizes(o, scene);
+    float k = 16.0f / 9 * (float)o[1] / (float)o[0];
+    if (!(k < 1)) return 0;
+    if (B.fx_c1 != c1) {
+        uint8_t *p = scratch(ex, n, &B.fx_buf, &B.fx_off);
+        memcpy(p, c1, n);
+        float x;
+        memcpy(&x, c1, 4), x *= k, memcpy(p, &x, 4);
+        B.fx_c1 = c1;
+    }
+    *out = (VkDescriptorBufferInfo){B.fx_buf, B.fx_off, n};
+    return 1;
+}
+
 static VkDescriptorBufferInfo ubo_info(VkExec *ex, int st, int slot) {
     if (mo_ovr_on && (st == NVN_STAGE_VS || st == NVN_STAGE_FS) && slot >= 0 && slot < 32 && mo_ovr[st][slot].buffer)
         return mo_ovr[st][slot];
@@ -901,6 +929,7 @@ static VkDescriptorBufferInfo ubo_info(VkExec *ex, int st, int slot) {
         uint32_t len, c1;
         if (find_stage(ex->prog, st, &ctl, &code, &len)) {
             memcpy(&c1, ctl + 0x700, 4);
+            if (c1 < len && st == NVN_STAGE_VS && fx_c1_info(ex, code + c1, len - c1, &bi)) return bi;
             if (c1 < len && bind_range(ex, (uint64_t)(uintptr_t)code + c1, len - c1, align, max, VK_MUSE_UBO, 0, &bi))
                 return bi;
         }
