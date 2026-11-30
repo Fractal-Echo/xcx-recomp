@@ -24,7 +24,9 @@ jobs:
           clang --version
           python tests/day_length_test.py -v
           python tests/menu_text_test.py -v
-      # xcx.ini.example and cfg.c's section table agree on every key's section. No game files.
+          python tests/cfg_rows_test.py -v
+          python tests/release_tools_test.py -v
+      # xcx.ini.example and the settings rows (runtime/cfg_rows/) agree on every key's section. No game files.
       - name: Example ini sections test
         run: python tests/ini_sections_test.py -v
       # gen.py --emit-cache against full lifts of a small module the test builds. No game files.

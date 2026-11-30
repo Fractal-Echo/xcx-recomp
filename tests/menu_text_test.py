@@ -8,19 +8,21 @@ so a Russian text of the same length as its English one is about twice as long h
     python tests/menu_text_test.py
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import cfg_rows  # noqa: E402
+
 PANE = 1024         # option_rows.cpp struct Desc
 
 
 def key_room():
-    """Bytes of the longest XCX_ name the environment note can show: a key of cfg.c's settings table (metas[])."""
-    src = (ROOT / 'runtime' / 'cfg.c').read_text(encoding='utf-8')
-    table = src[src.index('static const CfgMeta metas[] = {'):]
-    table = table[:table.index('\n};')]
-    return 4 + max(len(k) for k in re.findall(r'\{"([A-Z0-9_]+)", "', table))
+    """Bytes of the longest XCX_ name the environment note can show: a menu setting of the settings table
+    (runtime/cfg_rows/, CFG_ROW lines)."""
+    return 4 + max(len(key) for _, _, kind, key, *_ in cfg_rows.rows() if kind == 'ROW')
 
 ESC = {'n': b'\n', 't': b'\t', '"': b'"', '\\': b'\\', "'": b"'", '0': b'\0'}
 

@@ -13,6 +13,7 @@
 #include <SDL3/SDL.h>
 
 #include "cfg.h"
+#include "cheats.h"
 #include "host.h"
 #include "input.h"
 #include "input_glyphs.h"
@@ -482,9 +483,12 @@ static void poll_merged(uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx
     script_apply(&b, sl, sr);
     rec_apply(b, sl, sr);
     // L+R+ZL+ZR held for a second ask whether to quit, over the game or the open menu (before the menu's gate, which
-    // empties the pad while the menu is open)
+    // empties the pad while the menu is open). A switched-on cheat that acts on the four buttons (Custom Augments)
+    // gets them instead: the gate would hide them from the game and the cheats.
     static InputQuitHold quit_hold;
-    int quit = input_quit_gate(&quit_hold, plat_now_ns(), &b);
+    const uint64_t quit_chord = 1ull << B_L | 1ull << B_R | 1ull << B_ZL | 1ull << B_ZR;
+    int quit = (b & quit_chord) == quit_chord && cheats_wait_for(quit_chord) ? 0
+             : input_quit_gate(&quit_hold, plat_now_ns(), &b);
     // Minus and Plus held together (gamepad or keys) open or close the menu and never reach the game
     static int combo_held;
     int32_t st[4] = {sl[0], sl[1], sr[0], sr[1]};
