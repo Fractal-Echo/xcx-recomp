@@ -69,25 +69,36 @@ static void grass_rescan_start(uint8_t *page) {
     rt_patch_switch(rescan_set, 1);
 }
 
+// A pointer read out of the game's grass objects, usable for n bytes: inside the guest address space (so a stale value
+// that happens to point at readable host memory is never written to) and readable.
+static int guest_range_ok(uint64_t p, uint64_t n) {
+    return p && p < RT_ADDRESS_LIMIT && n <= RT_ADDRESS_LIMIT - p && plat_mem_readable(p, n);
+}
+
 // At every present while a rescan waits: once the live grass update stored its object, every layer's next pass is a
-// full one. Every pointer is checked as readable; a structure that does not look as expected is logged and left alone.
+// full one. Every pointer is checked as inside the guest and readable; a structure that does not look as expected is
+// logged and left alone.
 static void grass_rescan_poll(uint8_t *page) {
     uint64_t g = __atomic_load_n((const uint64_t *)(page + GRASS_OBJECT_PAGE), __ATOMIC_ACQUIRE);
     if (!g) return;   // no grass update since the change yet
     grass_rescan_end(page);
-    uint64_t loader = plat_mem_readable(g + 0xc8, 8) ? *(const uint64_t *)(uintptr_t)(g + 0xc8) : 0;
-    if (!loader || !plat_mem_readable(loader, 0xc8)) {
+    uint64_t loader = guest_range_ok(g, 0xd0) ? *(const uint64_t *)(uintptr_t)(g + 0xc8) : 0;
+    if (!guest_range_ok(loader, 0xc8)) {
         rt_log("grass: no rescan, the grass object %#llx has no readable loader", (unsigned long long)g);
         return;
     }
     uint64_t layers = *(const uint64_t *)(uintptr_t)loader, entries = *(const uint64_t *)(uintptr_t)(loader + 0xc0);
-    if (!layers || !entries || !plat_mem_readable(layers, 4)) {
+    if (!guest_range_ok(layers, 4) || !entries) {
         rt_log("grass: no rescan, the loader %#llx has no readable layer table", (unsigned long long)loader);
         return;
     }
     uint32_t n = *(const uint32_t *)(uintptr_t)layers;
-    if (n > 64 || !plat_mem_readable(entries, (size_t)n * 16)) {   // 15 on the maps measured
+    if (n > 64) {   // 15 on the maps measured
         rt_log("grass: no rescan, %u layers is not a count this code expects", n);
+        return;
+    }
+    if (!guest_range_ok(entries, (uint64_t)n * 16)) {
+        rt_log("grass: no rescan, the layer entries at %#llx are not readable", (unsigned long long)entries);
         return;
     }
     const float far = -1.0e7f;
