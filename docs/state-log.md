@@ -38,6 +38,11 @@ lines.
 The bug report waits up to 2 s for its own full snapshot before it packs the log, and not at all when the setting is
 off or no save is loaded.
 
+So every log, and with it every bug report, carries the player's progress as ids and numbers: no names, no text, no
+paths. The bug report's "Add the save to the bug report" switch adds the save files themselves on top of that, for
+bugs that need the save as the game holds it; its description in the menu says the log carries the progress either
+way.
+
 At a crash, the crash report (`crash.txt`) ends with a "Game state (state_log)" block: the last `state:` line, the last
 full snapshot's `state-store:` lines and every change logged since it (among them those still waiting for their
 line), so the report alone is enough even when other lines filled its log tail. A `state-loading:` line in the block

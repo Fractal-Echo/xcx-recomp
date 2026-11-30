@@ -193,6 +193,8 @@ static void summary(const uint32_t *store, char *out, size_t cap) {
         plat_mem_read(gd + ACCEPTED_COUNT, &accepted, 4);
     }
     plat_mem_read(main_base + LEADER_POS, pos, 12);
+    for (int i = 0; i < 3; i++)   // a garbage value (NaN, 1e38) would print as up to 39 digits: keep the line short
+        if (!(pos[i] >= -1e7f && pos[i] <= 1e7f)) pos[i] = 0;
     plat_mem_read(main_base + STATE_BLOCK + 0x148, map, 8);
     for (int i = 0; i < 8; i++) if (map[i] < 0x20 || map[i] > 0x7E) map[i] = 0;
     int minutes = (int)(tod / 30.0f);
@@ -590,6 +592,12 @@ void state_log_crash(void (*write)(const char *line)) {
         write(line);
     }
     if (!s) return;
+    // The state thread fills the buffer shown is not pointing at, then publishes it, so this one stays whole while it
+    // is written out unless two more snapshots are published during the write (the thread keeps running while another
+    // thread crashes). The second would refill this buffer. The thread looks every POLL_MS and writes at most one
+    // snapshot a look, so that needs a crash write of a few KB stalled for half a second or more; the lines may then
+    // mix two snapshots, and tools/state_log.py, which checks each snapshot's length and CRC-32, rejects them rather
+    // than misreading them.
     write(s->lines);   // the whole store as of the last full snapshot, so crash.txt is enough
     uint32_t end = __atomic_load_n(&ring_n, __ATOMIC_ACQUIRE), first = s->ring_at;
     if (end - first > RING) {   // more since the snapshot than the ring holds (only when snapshots keep failing)

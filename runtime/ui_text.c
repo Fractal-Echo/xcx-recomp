@@ -495,8 +495,10 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "addresses are replaced by placeholders. Attach the zip to your report.",
     [UI_MENU_BUG_REPORT_BUSY] = "writing...", [UI_MENU_BUG_REPORT_DONE] = "Saved to %s",
     [UI_MENU_BUG_REPORT_SAVE] = "Add the save to the bug report",
-    [UI_MENU_BUG_REPORT_SAVE_DESC] = "Puts your save data into the zip as well, for bugs that depend on where you are "
-                                     "in the game. Off each time the game starts.",
+    [UI_MENU_BUG_REPORT_SAVE_DESC] = "Puts your save files into the zip as well, for bugs that depend on where you are "
+                                     "in the game. The log always records your story and mission progress as numbers, "
+                                     "without names or text. This switch goes back to Off every time you start the "
+                                     "game.",
     [UI_MENU_RESET] = "Reset all settings to defaults", [UI_MENU_RESET_DESC] = "Applies to every tab.",
     [UI_MENU_RESET_CONFIRM] = "Reset every setting to its default?", [UI_MENU_RESET_YES] = "Reset",
     [UI_MENU_RESET_NO] = "Cancel",
@@ -984,8 +986,9 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                 "заглушками. Приложите этот zip к сообщению об ошибке.",
     [UI_MENU_BUG_REPORT_BUSY] = "запись...", [UI_MENU_BUG_REPORT_DONE] = "Сохранено в %s",
     [UI_MENU_BUG_REPORT_SAVE] = "Добавить сохранение в отчёт",
-    [UI_MENU_BUG_REPORT_SAVE_DESC] = "Кладёт в zip и ваши сохранения: для ошибок, которые зависят от места в игре. "
-                                     "Выключается при каждом запуске игры.",
+    [UI_MENU_BUG_REPORT_SAVE_DESC] = "Кладёт в zip и файлы ваших сохранений: для ошибок, которые зависят от места в "
+                                     "игре. Журнал всегда записывает прогресс по сюжету и заданиям числами, без имён "
+                                     "и текста. Этот переключатель выключается при каждом запуске игры.",
     [UI_MENU_RESET] = "Сбросить все настройки", [UI_MENU_RESET_DESC] = "Действует на все вкладки.",
     [UI_MENU_RESET_CONFIRM] = "Сбросить все настройки к значениям по умолчанию?", [UI_MENU_RESET_YES] = "Сбросить",
     [UI_MENU_RESET_NO] = "Отмена",
