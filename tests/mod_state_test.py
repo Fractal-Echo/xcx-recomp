@@ -114,9 +114,10 @@ class ModState(unittest.TestCase):
 
     def test_survey_rewards(self):
         out = self.run_script(f'reward {REWARD} 0', f'reward {REWARD} 0', 'reward 5 0', 'reward 5 4', *self.save())
-        # the mark of a mod row comes from the mod state; the game's word is never changed for it; game rows untouched
+        # the mark of a mod row comes from the mod state; its claim stores back the word read at the store's address
+        # (the check program seeds that word with 0x100 set), so the game's word is never changed; game rows untouched
         self.assertEqual(self.answers(out, 'reward'), [['0'], ['4'], ['0'], ['4']])
-        self.assertEqual(self.answers(out, 'claim'), [['0'], ['0'], ['4'], ['4']])
+        self.assertEqual(self.answers(out, 'claim'), [['256'], ['256'], ['4'], ['4']])
         self.assertEqual(self.state()['mods']['isle']['rewards'], {'cache': 1})
 
     def test_off_switch(self):

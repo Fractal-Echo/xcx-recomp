@@ -131,6 +131,9 @@ frame.
 
 ## Limits
 
+- Setting a mod flag sends no change notification. The game's flag set notifies only for a few ranges of low ids
+  (the highest is 4097), so it would notify nothing for a mod flag's id either; a mod's script that needs a flag reads
+  it with the flag test.
 - Only the 2.0.0 update's build gets the hooks (as with the game-file mod loader); on other builds mod flags reach the
   game's storage.
 - Changing a mod's tables needs a restart, as for any data the game reads at start-up; `mod.json` is read again when
