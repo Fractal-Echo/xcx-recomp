@@ -2900,7 +2900,22 @@ static void lb_warm_prepared(const char *dir) {
     PlatThread *t[64];
     for (int i = 0; i < cpus && i < 64; i++)
         if ((t[k] = plat_thread_new(lb_warm_worker, NULL, "lib warm"))) k++;
+    // "prepare-shaders: warm <done> of <total>" once a second, as prepare_files prints its translation progress: the
+    // setup (installer/steps.py PrepareMeter) shows it, so the window does not sit at N / N shaders meanwhile
+    printf("prepare-shaders: warm 0 of %zu\n", n), fflush(stdout);
     if (!k) lb_warm_worker(NULL);
+    for (double last = now_ms();;) {   // checked every 50 ms, so the end is seen at once; printed once a second
+        plat_mutex_lock(&LB.stat);
+        uint64_t d = LB.done;
+        plat_mutex_unlock(&LB.stat);
+        if (d >= n) break;
+        if (now_ms() - last >= 1000) {
+            last = now_ms();
+            printf("prepare-shaders: warm %llu of %zu\n", (unsigned long long)d, n), fflush(stdout);
+        }
+        plat_sleep_ms(50);
+    }
+    printf("prepare-shaders: warm %zu of %zu\n", n, n), fflush(stdout);
     for (int i = 0; i < k; i++) plat_thread_join(t[i]);
     lb_report("preparation done");
     printf("prepare-shaders: %zu variants built into the driver cache on %d threads in %.0f ms\n", n, k, now_ms() - LB.t0);

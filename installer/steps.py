@@ -110,6 +110,30 @@ def exe_locked(exe):
         return False
 
 
+def game_running(exe):
+    """Whether the game in this folder runs: on Windows its exe is locked (exe_locked); elsewhere a live process whose
+    executable is this exe (/proc/<pid>/exe). A process ended by a crash leaves nothing behind, unlike a lock file."""
+    if os.name == 'nt':
+        return exe_locked(exe)
+    proc = Path('/proc')
+    if not exe.is_file() or not proc.is_dir():
+        return False
+    try:
+        want = os.path.realpath(exe)
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
+    except OSError:
+        return False
+    for pid in pids:
+        try:
+            path = os.readlink(proc / pid / 'exe')
+        except OSError:   # gone meanwhile, or another user's
+            continue
+        # an exe replaced while it runs reads "<path> (deleted)"
+        if path == want or path.removesuffix(' (deleted)') == want:
+            return True
+    return False
+
+
 def remove(path):
     if path.is_dir() and not path.is_symlink():
         shutil.rmtree(path)
@@ -937,11 +961,12 @@ PREPARE_TIMEOUT = 30 * 60   # s; about a minute on a recent 8- or 16-core deskto
 class PrepareMeter:
     """Reads xcx.exe --prepare-shaders' "prepare-shaders: progress <done> of <total>" lines (runtime/gfx_shader.c
     prepare_files) from its log as they come, and tells the time left from the rate so far on this PC: a fixed figure
-    cannot know the processor. No estimate for the first 10 s or 2 %, or while nothing moves."""
-    LINE = re.compile(rb'prepare-shaders: progress (\d+) of (\d+)')
+    cannot know the processor. No estimate for the first 10 s or 2 %, or while nothing moves. word='warm' reads the
+    lines of the driver's cache warm-up instead (runtime/vk_pipeline.c lb_warm_prepared, after the translation)."""
 
-    def __init__(self, path):
+    def __init__(self, path, word='progress'):
         self.path, self.pos, self.first, self.last = path, 0, None, None
+        self.line = re.compile(rb'prepare-shaders: ' + word.encode() + rb' (\d+) of (\d+)')
 
     def read(self):
         """(done, total, seconds left or None) after a new progress line, else None."""
@@ -953,7 +978,7 @@ class PrepareMeter:
             return None
         end = chunk.rfind(b'\n') + 1   # whole lines only; the rest is read next time
         self.pos += end
-        found = self.LINE.findall(chunk[:end])
+        found = self.line.findall(chunk[:end])
         if not found:
             return None
         done, total = (int(v) for v in found[-1])
@@ -969,20 +994,20 @@ class PrepareMeter:
 
 
 class Prepare(Step):
-    """Puts the shader translator beside xcx.exe and writes the shader seed: every shader of the game's data archive
-    in its default variant, and the vertex shaders also in SEED_VARIANTS (tools/prepare_shaders.py, census in
-    tools/shader_census.py; about 15 s). --prepare-shaders picks one of three (the window's choices, now by default;
-    background on the command line without it): now runs xcx.exe --prepare-shaders, which translates the seed into
-    shader-cache/ and builds each variant into the GPU driver's own cache (about a minute on a recent desktop); background
-    leaves the seed for the game to prepare at its next start; off writes no seed and removes an earlier one, so the
-    game translates each shader when it first meets it, as before this step wrote seeds. With a seed, the game
-    prepares it (runtime/gfx_shader.c gfx_shader_prepare_start) when shader-prepared.bin is missing or
-    shader-prepared.id names another translator identity: so a new seed or another translator removes both. The step
-    runs before Cleanup writes xcx.ini, so a first install prepares for the default graphics card; when xcx.ini picks
-    another, the game sees a different identity and prepares again in the background. A failed seed or preparation only
-    warns: the game then translates shaders when it first meets them, as before. A prepared list whose translations
-    are gone from shader-cache/ (deleted by hand) is removed, so it is prepared again; --prepare-again deletes the
-    shader cache and the list on purpose, to prepare everything afresh."""
+    """Puts the shader translator beside xcx.exe and writes the shader seed: every shader of the game's data archive in
+    its default variant, and the vertex shaders also in SEED_VARIANTS (tools/prepare_shaders.py, census in
+    tools/shader_census.py; about 15 s). --prepare-shaders picks one of three (the window's choices, now by default
+    there and on the command line, so a launcher's first start has no background pass to pay for): now runs xcx.exe
+    --prepare-shaders, which translates the seed into shader-cache/ and builds each variant into the GPU driver's own
+    cache (about a minute on a recent desktop); background leaves the seed for the game to prepare at its next start;
+    off writes no seed and removes an earlier one, so the game translates each shader when it first meets it, as before
+    this step wrote seeds. With a seed, the game prepares it (runtime/gfx_shader.c gfx_shader_prepare_start) when
+    shader-prepared.bin is missing or shader-prepared.id names another translator identity: so a new seed or another
+    translator removes both. The step runs before Cleanup writes xcx.ini, so a first install prepares for the default
+    graphics card; when xcx.ini picks another, the game sees a different identity and prepares again in the background.
+    A failed seed or preparation only warns: the game then translates shaders when it first meets them, as before. A
+    prepared list whose translations are gone from shader-cache/ (deleted by hand) is removed, so it is prepared again;
+    --prepare-again deletes the shader cache and the list on purpose, to prepare everything afresh."""
     id = 'prepare'
 
     def key(self, ctx):
@@ -995,8 +1020,8 @@ class Prepare(Step):
     @staticmethod
     def mode(ctx):
         """now, background or off (--prepare-shaders; the window's three choices)."""
-        m = getattr(ctx.options, 'prepare_shaders', 'background')
-        return m if m in CHOICES else 'background'
+        m = getattr(ctx.options, 'prepare_shaders', 'now')
+        return m if m in CHOICES else 'now'
 
     @staticmethod
     def again(ctx):
@@ -1016,6 +1041,10 @@ class Prepare(Step):
                         for src, relative in source_files(ctx.layout.root, ctx.layout.dev)))
 
     def run(self, ctx):
+        # before anything changes: with the game open and no translator child alive nothing raises a PermissionError,
+        # and the step would replace the running game's translator, clear its cache and start a second xcx.exe
+        if game_running(ctx.dest / GAME_EXE):
+            raise InstallError('compile.exe_in_use', path=str(ctx.dest / GAME_EXE))
         try:
             return self.prepare(ctx)
         except PermissionError as e:
@@ -1133,7 +1162,7 @@ class Prepare(Step):
             # short waits, so a cancel (Ctrl+Break, the window's Cancel) is seen at once and not after the preparation;
             # a hung graphics driver ends at PREPARE_TIMEOUT
             deadline = time.monotonic() + PREPARE_TIMEOUT
-            meter = PrepareMeter(log)
+            meter, warm = PrepareMeter(log), PrepareMeter(log, 'warm')
             try:
                 while proc and (code := proc.poll()) is None:
                     if time.monotonic() > deadline:
@@ -1143,6 +1172,8 @@ class Prepare(Step):
                     time.sleep(0.5)
                     if (seen := meter.read()):
                         rep.progress('prepare', phase, seen[0], seen[1], 'shaders', left=seen[2])
+                    if (seen := warm.read()):   # after the translation: the driver's cache, in its own phase
+                        rep.progress('prepare', 'warm', seen[0], seen[1], 'shaders', left=seen[2])
             except BaseException:
                 kill_tree(proc)
                 raise

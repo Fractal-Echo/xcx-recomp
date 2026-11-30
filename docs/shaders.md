@@ -24,9 +24,10 @@ expand, or nests past the limit, is counted in the census line, so a game update
 small programs embedded in the game's executable are not in the archive: they are translated on first use.
 
 `xcx.exe --prepare-shaders` translates the seed and builds each variant into the GPU driver's cache, printing its
-progress once a second (`prepare-shaders: progress <done> of <total>`), and writes `shader-prepared.bin` (what was
-prepared) and `shader-prepared.id` (the translator identity and graphics card it was prepared for). `--warm-shaders`
-rebuilds the driver's cache from that list, and refuses a list made for another card or translator (exit 2). A seed
+progress once a second (`prepare-shaders: progress <done> of <total>` while it translates, then
+`prepare-shaders: warm <done> of <total>` while it fills the driver's cache), and writes `shader-prepared.bin` (what
+was prepared) and `shader-prepared.id` (the translator identity and graphics card it was prepared for).
+`--warm-shaders` rebuilds the driver's cache from that list, printing the same warm lines, and refuses a list made for another card or translator (exit 2). A seed
 that differs from the one already there removes `shader-prepared.bin` and `.id`, so with `--no-run` the game prepares
 the new seed at its next start; writing the same seed again keeps them.
 

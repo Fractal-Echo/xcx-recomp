@@ -125,7 +125,7 @@ class Form:
     lang: str = ''
     dest: str = ''
     dlss: bool = False     # download nvngx_dlss.dll (installer/steps.py, Dlss)
-    prepare_shaders: str = 'background'   # now, background or off (installer/steps.py, Prepare)
+    prepare_shaders: str = 'now'   # now, background or off (installer/steps.py, Prepare); the window's default too
     prepare_again: bool = False           # --prepare-again (not with off)
 
     def installed_state(self):
@@ -197,7 +197,7 @@ class Form:
             cmd.append('--verify')
         if self.dlss:
             cmd.append('--dlss')
-        if self.prepare_shaders != 'background':   # the CLI's default, so a command line without it reads the same
+        if self.prepare_shaders != 'now':   # the CLI's default, so a command line without it reads the same
             cmd += ['--prepare-shaders', self.prepare_shaders]
         if self.prepare_again and self.prepare_shaders != 'off':
             cmd.append('--prepare-again')
