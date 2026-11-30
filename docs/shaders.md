@@ -40,10 +40,11 @@ current means: never prepared, the `.id` names another translator identity (anot
 whose answers differ), or the cache's translations are gone (of up to 64 records sampled across the list, first and
 last included, half or more without their stored inputs in the cache's `in/` folder).
 
-- Each thread has a translator process of its own on top of the ones play uses, so the game's own translations never
-  wait behind the pass. On Windows the threads run below the game's priority, and at normal priority while a
-  translation is in flight (a draw may wait for it); on Linux the translators run at nice 4 and the threads stay at
-  normal priority unless the process may renice.
+- The pass may run one translator process per thread on top of the ones play uses, so the game's own translations never
+  wait behind it. On Linux those processes are the pass's own, at nice 4; on Windows, where they would run at the same
+  priority anyway, play and the pass share all of them, so none is restarted to change hands. On Windows the threads run
+  below the game's priority, and at normal priority while a translation is in flight (a draw may wait for it); on Linux
+  the threads stay at normal priority unless the process may renice.
 - The pass keeps its translations on disk only: they are not recorded as met in play and not held in memory.
 - A pass stopped halfway (the game closed) finds what it already did on disk at the next start.
 - Variants that fail to translate are left out of the list and translated in play when met. A pass with nothing
