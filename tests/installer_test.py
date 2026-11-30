@@ -5,7 +5,9 @@ Run: python tests/installer_test.py
 """
 import io
 import json
+import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -510,10 +512,10 @@ class RecentTest(unittest.TestCase):
 
     def test_prepare_mode(self):   # --prepare-shaders: now, background or off; anything else is the default
         from installer.steps import Prepare
-        for value, want in (('now', 'now'), ('off', 'off'), ('background', 'background'), (None, 'background'),
-                            (True, 'background')):
+        for value, want in (('now', 'now'), ('off', 'off'), ('background', 'background'), (None, 'now'),
+                            (True, 'now')):
             self.assertEqual(Prepare.mode(SimpleNamespace(options=SimpleNamespace(prepare_shaders=value))), want)
-        self.assertEqual(Prepare.mode(SimpleNamespace(options=SimpleNamespace())), 'background')
+        self.assertEqual(Prepare.mode(SimpleNamespace(options=SimpleNamespace())), 'now')
 
     def test_prepare_again(self):   # --prepare-again: only with now or background
         from installer.steps import Prepare
@@ -627,6 +629,18 @@ class RecentTest(unittest.TestCase):
             with open(log, 'ab') as f:
                 f.write(b'ess 200 of 1000\n')
             self.assertEqual(meter.read(), (200, 1000, 80.0))   # 200 in 20 s: 800 left take 80 s
+            # the driver's cache warm-up after the translation (runtime/vk_pipeline.c lb_warm_prepared): its own lines
+            warm = steps.PrepareMeter(log, 'warm')
+            self.assertIsNone(warm.read())   # translation lines only so far
+            with open(log, 'ab') as f:
+                f.write(b'prepare-shaders: progress 1000 of 1000\nprepare-shaders: warm 0 of 900\n')
+            self.assertEqual(meter.read(), (1000, 1000, 0.0))
+            self.assertEqual(warm.read(), (0, 900, None))
+            clock[0] = 140.0
+            with open(log, 'ab') as f:
+                f.write(b'prepare-shaders: warm 300 of 900\n')
+            self.assertEqual(warm.read(), (300, 900, 40.0))   # 300 in 20 s: 600 left take 40 s
+            self.assertIsNone(meter.read())
         self.assertIsNone(steps.PrepareMeter(self.tmp / 'missing.log').read())
 
     def test_shader_cache_folder_from_xcx_ini(self):   # the folder the game uses (runtime/cfg.c rules)
@@ -681,6 +695,47 @@ class RecentTest(unittest.TestCase):
                     steps.Prepare().run(ctx)
             self.assertEqual(e.exception.id, want)
         self.assertFalse(steps.exe_locked(self.tmp / 'missing.exe'))
+
+    def test_prepare_refuses_while_the_game_runs(self):   # nothing changed: translator, cache, list, no second game
+        from unittest import mock
+        from installer import steps
+        ctx = SimpleNamespace(dest=self.tmp / 'game')
+        with mock.patch.object(steps, 'game_running', return_value=True), \
+                mock.patch.object(steps.Prepare, 'prepare') as prepare:
+            with self.assertRaises(runner.InstallError) as e:
+                steps.Prepare().run(ctx)
+        self.assertEqual(e.exception.id, 'compile.exe_in_use')
+        prepare.assert_not_called()
+        with mock.patch.object(steps, 'game_running', return_value=False), \
+                mock.patch.object(steps.Prepare, 'prepare', return_value={'ok': 1}) as prepare:
+            self.assertEqual(steps.Prepare().run(ctx), {'ok': 1})
+
+    def test_game_running_finds_this_folders_game(self):
+        import subprocess
+        import time
+        from installer import steps
+        self.assertFalse(steps.game_running(self.tmp / 'missing' / steps.GAME_EXE))
+        exe = self.tmp / 'game' / steps.GAME_EXE
+        exe.parent.mkdir()
+        # a copy of a system program stands in for the game; argv[0] keeps its own name for a multicall coreutils
+        if os.name == 'nt':
+            program = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'PING.EXE'
+            argv = ['ping', '-n', '30', '127.0.0.1']
+        else:
+            program, argv = Path(shutil.which('sleep')).resolve(), ['sleep', '30']
+        shutil.copy2(program, exe)
+        self.assertFalse(steps.game_running(exe))
+        child = subprocess.Popen(argv, executable=str(exe), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 10
+            while not steps.game_running(exe) and time.monotonic() < deadline:
+                time.sleep(0.1)
+            self.assertTrue(steps.game_running(exe))
+        finally:
+            child.kill()
+            child.wait()
+        self.assertFalse(steps.game_running(exe))
 
     def test_bad_values_dropped(self):
         from installer import recent

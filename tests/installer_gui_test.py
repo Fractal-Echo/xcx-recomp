@@ -216,14 +216,15 @@ class FormTest(unittest.TestCase):
         cmd = form.command('py.exe')
         self.assertEqual(cmd, ['py.exe', '-m', 'installer', '--dest', str(out)])
 
-    def test_shader_choice_on_the_command_line(self):   # background is the CLI's default, so it is left out
+    def test_shader_choice_on_the_command_line(self):   # now is the CLI's default, so it is left out
         out = self.dir / 'out'
         statefile.save(self._mkdir(out), statefile.empty('r0'))
-        for value, tail in (('now', ['--prepare-shaders', 'now']), ('off', ['--prepare-shaders', 'off']),
-                            ('background', [])):
+        for value, tail in (('now', []), ('off', ['--prepare-shaders', 'off']),
+                            ('background', ['--prepare-shaders', 'background'])):
             self.assertEqual(Form(dest=str(out), prepare_shaders=value).command('py.exe'),
                              ['py.exe', '-m', 'installer', '--dest', str(out)] + tail)
-        for value, tail in (('now', ['--prepare-shaders', 'now', '--prepare-again']), ('background', ['--prepare-again']),
+        for value, tail in (('now', ['--prepare-again']),
+                            ('background', ['--prepare-shaders', 'background', '--prepare-again']),
                             ('off', ['--prepare-shaders', 'off'])):   # again means nothing with off
             self.assertEqual(Form(dest=str(out), prepare_shaders=value, prepare_again=True).command('py.exe'),
                              ['py.exe', '-m', 'installer', '--dest', str(out)] + tail)
