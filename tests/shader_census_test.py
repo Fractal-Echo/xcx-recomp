@@ -270,6 +270,13 @@ class SeedTest(unittest.TestCase):
             write_seed(tmp, {'a': shader(0), 'b': shader(4)})   # another shader: the list goes
             self.assertFalse(any(p.exists() for p in prepared))
 
+    def test_a_portable_folder_keeps_the_prepared_list_with_its_id(self):
+        # the runtime takes shader-prepared.bin as current only next to its .id (gfx_shader.c prepared_current), so a
+        # portable copy of one without the other prepares everything again at its first start
+        import package_build
+        self.assertIn('shader-prepared.bin', package_build.STATE)
+        self.assertIn('shader-prepared.id', package_build.STATE)
+
 
 if __name__ == '__main__':
     unittest.main()

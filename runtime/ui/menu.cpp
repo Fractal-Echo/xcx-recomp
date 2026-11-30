@@ -1274,7 +1274,7 @@ static bool shader_buttons(void) {      // true: the clear button wants its conf
         if (g_prep_note == GFX_PREPARE_UNAVAILABLE)
             snprintf(state, sizeof state, "%s", menu_text(UI_MENU_SHADER_PREPARE_STATE_UNAVAILABLE));
     }
-    if (opt_button("shader_prepare_now", UI_MENU_SHADER_PREPARE_NOW, UI_MENU_SHADER_PREPARE_NOW_DESC, state)) {
+    if (opt_button("##shader_prepare_now", UI_MENU_SHADER_PREPARE_NOW, UI_MENU_SHADER_PREPARE_NOW_DESC, state)) {
         g_prep_note = gfx_shader_prepare_now();
         g_prep_note_until = plat_now_ns() + 4000000000ull;
         rt_log("menu: Prepare shaders now: %s", g_prep_note == GFX_PREPARE_STARTED ? "started"
@@ -1284,7 +1284,7 @@ static bool shader_buttons(void) {      // true: the clear button wants its conf
                                                                                      : "not available");
     }
     if (g_clear_pending < 0) g_clear_pending = gfx_shader_cache_clear_pending();
-    if (opt_button("shader_clear", UI_MENU_SHADER_CLEAR, UI_MENU_SHADER_CLEAR_DESC,
+    if (opt_button("##shader_clear", UI_MENU_SHADER_CLEAR, UI_MENU_SHADER_CLEAR_DESC,
                    g_clear_failed && plat_now_ns() < g_clear_failed_until ? menu_text(UI_MENU_SHADER_CLEAR_FAILED)
                    : g_clear_pending                                     ? menu_text(UI_MENU_SHADER_CLEAR_PENDING)
                                                                          : "")) {
@@ -1324,7 +1324,7 @@ static void shader_clear_confirm(bool ask) {
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) close = true;
     if (close) {
         ImGui::CloseCurrentPopup();
-        opt_focus_key("shader_clear");
+        opt_focus_key("##shader_clear");
     }
     ImGui::EndPopup();
 }

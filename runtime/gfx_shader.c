@@ -352,8 +352,10 @@ static int svc_used(void) {                                // caller holds S.loc
 
 // A child for one request of the given kind (low: the background preparation's, tl_private): an idle running one of
 // that kind, else a new slot while fewer than S.limit are in use, else an idle one of the other kind, stopped and
-// started again as this kind, else waits.
+// started again as this kind, else waits. Where lowering does nothing (Windows, plat_child_lowers) the two kinds are
+// the same process, so every child counts as the game's kind and none is restarted to change kind.
 static Svc *svc_get(int low) {
+    if (!plat_child_lowers()) low = 0;
     plat_mutex_lock(&S.lock);
     if (!S.limit) S.limit = svc_runtime_limit();
     Svc *v;
