@@ -735,6 +735,9 @@ class RecentTest(unittest.TestCase):
         finally:
             child.kill()
             child.wait()
+        deadline = time.monotonic() + 10   # Windows may release the image's lock a moment after the process ends
+        while steps.game_running(exe) and time.monotonic() < deadline:
+            time.sleep(0.1)
         self.assertFalse(steps.game_running(exe))
 
     def test_bad_values_dropped(self):
