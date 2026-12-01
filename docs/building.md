@@ -212,8 +212,8 @@ tag pushed to a fork, or a run started by hand, runs it without a pull request:
   fails the run. `python tools/ci_tests.py --list` shows what runs on this system and what is left out, and why;
 - `tools/pr_checks.py --base origin/master`: what the change adds, against its base. A patch site one set
   patches twice, two lines of one site that expect different original words (both stop the generator, which only runs
-  with the game's modules), or a committed conflict marker fails it. It warns about a site or patch-page slot another set already uses, a new setting row that `known[]` or
-  `xcx.ini.example` lacks or gives another default, and patterns earlier reviews caught in the added lines (narrow
+  with the game's modules), or a committed conflict marker fails it. It warns about a site or patch-page slot another set already uses, a new setting row
+  (`runtime/cfg_rows/`) that `xcx.ini.example` lacks or gives another default, and patterns earlier reviews caught in the added lines (narrow
   Windows path calls, `open` without `O_CLOEXEC`, `setenv` while the game runs, unbounded string calls, `pacman -Sy`).
 
 The lifter (`recomp/`) and the CPU headers (`runtime/cpu.h`, `runtime/simd.h`) are checked against Unicorn. Every lifter

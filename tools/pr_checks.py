@@ -5,8 +5,10 @@
             words) is an error; a site the change adds that another set also patches (when both are on, the first in
             file order wins) and a patch-page slot (a load through the @page register) that another set also reads are
             warnings, since each needs a reason.
-  settings  Rows the change adds to runtime/cfg.c's metas[]: the name is in known[] (or the ini key logs "unknown
-            key"), xcx.ini.example has the key with the same default.
+  settings  Setting rows (CFG_ROW in runtime/cfg_rows/*.inc) the change adds or whose default it changes:
+            xcx.ini.example has the key with the same default. Test hook rows (test_*.inc) and rows without an ini
+            section (NULL) are left out: neither has a line in xcx.ini. tests/cfg_rows_test.py checks the rows'
+            shape; this check adds the example file, which it doesn't read.
   scan      The lines the change adds, against patterns earlier reviews caught: committed merge conflict markers,
             narrow (ANSI) Windows path calls, CreateProcess without an application name, main(argc, argv) on Windows,
             open() without O_CLOEXEC, changing the environment while the game runs, unbounded string calls, and a
@@ -213,25 +215,22 @@ def check_patches(base, head, fx):
 
 # ---------------------------------------------------------------- settings
 
-ROW = re.compile(r'\{\s*"([A-Z0-9_]+)"\s*,\s*"([^"]*)"\s*,\s*(?:"([^"]*)"|NULL)\s*,\s*(LIVE|RESTART)')
+ROW = re.compile(r'^\s*CFG_ROW\s*\(\s*"([A-Z][A-Z0-9_]*)"\s*,\s*"[^"]*"\s*,\s*(?:"([^"]*)"|NULL)')
 
 
-def cfg_parts(rev):
-    """(rows {NAME: (default, line)}, known [NAME, ...]) of runtime/cfg.c at rev."""
-    src = show(rev, 'runtime/cfg.c') or ''
+def cfg_rows(rev):
+    """{NAME: (default, file, line)} for every CFG_ROW of runtime/cfg_rows/*.inc at rev that has an ini section (ROW
+    skips a NULL one), test hook rows left out."""
     rows = {}
-    start = src.find('static const CfgMeta metas[]')
-    if start >= 0:
-        end = src.find('\n};', start)
-        first = src.count('\n', 0, start) + 1
-        for k, line in enumerate(src[start:end].splitlines()):
-            for m in ROW.finditer(line):
-                rows[m.group(1)] = (m.group(2), first + k)
-    known = []
-    m = re.search(r'known\[\]\s*=\s*\{(.*?)\};', src, re.S)
-    if m:
-        known = re.findall(r'"([A-Z0-9_]+)"', m.group(1))
-    return rows, known
+    for f in sorted(files_at(rev, 'runtime/cfg_rows')):
+        name = f.rsplit('/', 1)[-1]
+        if not name.endswith('.inc') or name.startswith('test_'):
+            continue
+        for n, line in enumerate((show(rev, f) or '').splitlines(), 1):
+            m = ROW.match(line)
+            if m:
+                rows.setdefault(m.group(1), (m.group(2) or '', f, n))
+    return rows
 
 
 def ini_defaults(rev):
@@ -245,23 +244,18 @@ def ini_defaults(rev):
 
 
 def check_settings(base, head, fx):
-    rows, known = cfg_parts(head)
-    brows, _ = cfg_parts(base)
-    if not rows:
-        return
+    rows = cfg_rows(head)
+    brows = cfg_rows(base)
     ini = ini_defaults(head)
-    for name, (default, line) in sorted(rows.items()):
+    for name, (default, f, line) in sorted(rows.items()):
         if name in brows and brows[name][0] == default:
             continue
         key = name.lower()
-        if name not in known:
-            fx.add('warning', 'settings', f'{name} is not in known[]: its ini key logs "unknown key"', 'runtime/cfg.c',
-                   line)
         if key not in ini:
-            fx.add('warning', 'settings', f'{name} has no "{key} =" line in xcx.ini.example', 'runtime/cfg.c', line)
+            fx.add('warning', 'settings', f'{name} has no "{key} =" line in xcx.ini.example', f, line)
         elif default and ini[key] != default:
             fx.add('warning', 'settings', f'{name} defaults to "{default}" here but xcx.ini.example says '
-                   f'"{key} = {ini[key]}"', 'runtime/cfg.c', line)
+                   f'"{key} = {ini[key]}"', f, line)
 
 
 # ---------------------------------------------------------------- the added lines

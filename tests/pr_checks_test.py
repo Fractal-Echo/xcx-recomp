@@ -14,13 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import pr_checks  # noqa: E402
 
-CFG = '''static const char *const known[] = {
-    "ANISO", "BLOOM", %s"VOLUME",
-};
-static const CfgMeta metas[] = {
-    {"ANISO", "0", "0|2|4|8|16", LIVE}, {"BLOOM", "0", "0..100", LIVE},
-%s};
-'''
+ROWS = 'CFG_ROW("ANISO", "graphics", "0", "0|2|4|8|16", LIVE)\nCFG_ROW("BLOOM", "graphics", "0", "0..100", LIVE)\n%s'
 INI = '[graphics]\n# aniso = 0\n# bloom = 0\n%s'
 PATCHES = '''set a XCX_A 0
 set b XCX_B 0
@@ -43,7 +37,7 @@ class PrChecksTest(unittest.TestCase):
         self.git('config', 'user.name', 'test')
         self.git('config', 'core.autocrlf', 'false')
         self.git('config', 'diff.noprefix', 'true')   # as a developer may have it set: the tool must not depend on it
-        self.commit({'runtime/cfg.c': CFG % ('', ''), 'xcx.ini.example': INI % '',
+        self.commit({'runtime/cfg_rows/graphics.inc': ROWS % '', 'xcx.ini.example': INI % '',
                      'recomp/patches-upd.txt': PATCHES % '', 'runtime/a.c': 'int a;\n'})
         self.base = self.git('rev-parse', 'HEAD').strip()
 
@@ -97,16 +91,25 @@ class PrChecksTest(unittest.TestCase):
         self.assertTrue(all('+0x10' in m for m in slots))
 
     def test_a_new_setting_row(self):
-        got = self.findings({'runtime/cfg.c': CFG % ('"ABLUR", ', '    {"ABLUR", "80", "0..100", LIVE},\n'),
+        got = self.findings({'runtime/cfg_rows/graphics.inc':
+                             ROWS % 'CFG_ROW("ABLUR", "graphics", "80", "0..100", LIVE)\n',
                              'xcx.ini.example': INI % '# ablur = 50\n'}, 'settings')
         self.assertEqual(len(got), 1, got)
         self.assertIn('xcx.ini.example says "ablur = 50"', got[0][3])
+        self.assertEqual(got[0][1:3], ('runtime/cfg_rows/graphics.inc', 3))
 
-    def test_a_setting_missing_from_known_and_the_example(self):
-        got = self.findings({'runtime/cfg.c': CFG % ('', '    {"TINT", "0", NULL, LIVE},\n')}, 'settings')
-        msgs = ' '.join(m for _, _, _, m in got)
-        self.assertIn('not in known[]', msgs)
-        self.assertIn('no "tint =" line', msgs)
+    def test_a_setting_missing_from_the_example(self):
+        got = self.findings({'runtime/cfg_rows/look.inc': 'CFG_ROW("TINT", "graphics", "0", NULL, LIVE)\n'},
+                            'settings')
+        self.assertEqual(len(got), 1, got)
+        self.assertIn('no "tint =" line', got[0][3])
+
+    def test_rows_the_example_does_not_list(self):
+        # test hook rows are read from the environment, and a row with no section has no place in xcx.ini
+        got = self.findings({'runtime/cfg_rows/test_look.inc': 'CFG_ROW("TINT", "graphics", "0", NULL, LIVE)\n',
+                             'runtime/cfg_rows/vk.inc': 'CFG_ROW("WAIT", NULL, "0", "0|1", RESTART)\n'},
+                            'settings')
+        self.assertEqual(got, [])
 
     def test_scan(self):
         got = self.findings({'runtime/a.c': 'int a;\n#ifdef _WIN32\nHANDLE h = CreateFileA(p);\n#else\n'
