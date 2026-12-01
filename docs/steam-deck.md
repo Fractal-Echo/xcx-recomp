@@ -21,8 +21,8 @@
    for every setting `xcx.ini` does not set: fullscreen, game resolution 1280x720 letterboxed in the 1280x800 screen,
    the game's own 3D scale, vsync and a 40 fps limit.
 4. **Graphics rows, if you want more detail.** These values together still hold the 40 fps limit with step 2's
-   setting on (measured below). All of them are on the *Graphics* tab and change while the game runs; like every
-   Graphics row they need game update 2.0.0 (the menu greys them out on other versions).
+   setting on (measured below). All of them are on the *Graphics* tab and change while the game runs; all but
+   Anisotropic filtering need game update 2.0.0 (the menu greys those out on other versions).
 
    | Row | Key | On the Deck | Why |
    |---|---|---|---|
