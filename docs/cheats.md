@@ -49,6 +49,10 @@ mods/
   cheats-enabled.txt         written by the menu: which cheats are on
 ```
 
+`cheats-enabled.txt` holds one line per cheat that is on: the mod folder, a tab and the cheat name (`Built-in` is the
+folder of the port's own cheats). The menu rewrites it; read back, a UTF-8 BOM at its start, CRLF line ends and `#`
+lines are accepted, so a hand edit in any editor works.
+
 A file has a `[Name]` line per cheat, followed by lines of eight-digit hex words. All opcodes are supported. `{Name}`
 marks a master code, which always runs. Sections without code, such as credits, are dropped.
 

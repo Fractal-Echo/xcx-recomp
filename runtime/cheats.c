@@ -124,7 +124,8 @@ static void state_read(void) {
     uint64_t n = 0;
     char *text = (char *)plat_file_read(path, &n);
     if (!text) return;
-    for (uint64_t i = 0; i < n;) {
+    uint64_t start = n >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3) ? 3 : 0;   // editors add a BOM
+    for (uint64_t i = start; i < n;) {
         uint64_t e = i;
         while (e < n && text[e] != '\n') e++;
         uint64_t b = e;
