@@ -1247,10 +1247,13 @@ static bool validation_layer_present(void) {
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to xcx.ini.
 static void reset_all(void) {
-    const char *keys[128];
     int n = 0;
-    for (const CfgMeta *m; n < 128 && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
+    while (cfg_meta_at(n)) n++;
+    const char **keys = (const char **)malloc((size_t)(n ? n : 1) * sizeof *keys);
+    if (!keys) return;
+    for (int i = 0; i < n; i++) keys[i] = cfg_meta_at(i)->key;
     int done = cfg_reset(keys, n);
+    free(keys);
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
