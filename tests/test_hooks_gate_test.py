@@ -24,11 +24,12 @@ SKIP = {'test_hooks.c', 'test_hooks.h'}
 # Hook functions by name: the shared API and the hooks' functions other files call, then each file's own hook code
 # (static functions, so the names count only in their file).
 HOOK_API = re.compile(r'^(test_hooks_\w+|test_plan_\w+|test_world_loaded|input_fake_pad_\w+|input_script_done'
-                      r'|opt_row_arrow)$')
+                      r'|opt_row_arrow|test_world_probe_init|world_probe_\w+)$')
 HOOK_LOCAL = {
     'input.c': re.compile(r'^fake_\w+$'),                                    # XCX_FAKE_PAD
     'menu.cpp': re.compile(r'^(plan_\w+|seen_\w+|ImGuiTestEngine\w*)$'),     # the test plan, ImGui's item hooks
     'option_rows.cpp': re.compile(r'^geom_\w+$'),                             # XCX_MENU_GEOM, the plan's click
+    'world_probe.c': re.compile(r'^\w+$'),                                      # all of it: the world probe
 }
 # Calls outside the gate, each with why it costs nothing idle.
 ALLOWED = {
