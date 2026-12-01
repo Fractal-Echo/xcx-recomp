@@ -2,8 +2,8 @@
 // the overlay is on); the per-frame waits from the perf counters prof_win.c keeps. The machine's numbers are sampled
 // twice a second on a thread of their own (some calls take milliseconds), which runs only while the overlay is full.
 // The OS calls sit behind platform.h (plat_cpu_load, plat_mem_info, plat_gpu_load). Temperature, power and clock come
-// from the GPU vendor's driver library, loaded at run time: NVML on NVIDIA, ADL's PM log on AMD; on a machine without
-// either their numbers stay -1.
+// from the GPU vendor's driver library, loaded at run time: NVML on NVIDIA, ADL's PM log on AMD (on Linux the amdgpu
+// driver's hwmon files instead); on a machine without either their numbers stay -1.
 //
 // Adapted from SavageWindRecomp's runtime/perfmon.c (https://github.com/Revivedx/SavageWindRecomp @
 // 575ad88e02f9a89a9a885d90039d48af33c982f4, MIT, Copyright (c) 2026 Revivedx and the Savage Wind Recomp contributors,
@@ -265,9 +265,74 @@ static void adl_sample(PerfStats *s) {
     if (v[ADL_PMLOG_CLK_GFXCLK].supported) s->gpu_clock_mhz = (float)v[ADL_PMLOG_CLK_GFXCLK].value;
 }
 #else
-static struct { int tried; } adl;
-static void adl_open(const char *hint, int bus) { (void)hint, (void)bus, adl.tried = 1; }
-static void adl_sample(PerfStats *s) { (void)s; }
+#include <unistd.h>
+
+// Linux: the amdgpu driver's hwmon files stand in for ADL (no vendor library needed): power1_average, or
+// power1_input where the driver offers only that (W; on an APU such as the Steam Deck's it is the whole chip's package
+// power, slowPPT), temp1_input (edge temperature) and freq1_input (the graphics clock, sclk). The card taken is the one
+// on the PCI bus Vulkan renders on when the device gave one (a laptop can have two AMD GPUs), else the first amdgpu
+// card; other vendors leave -1.
+static struct { int tried; char dir[160]; } adl;
+
+static int sysfs_has(const char *dir, const char *name) {
+    char p[220];
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    return access(p, R_OK) == 0;
+}
+
+static void adl_open(const char *hint, int bus) {
+    (void)hint;
+    adl.tried = 1;
+    for (int card = 0; card < 16 && !adl.dir[0]; card++) {
+        if (bus >= 0) {   // the device link ends in the PCI address, domain:bus:device.function in hex
+            char p[64], link[256];
+            snprintf(p, sizeof p, "/sys/class/drm/card%d/device", card);
+            ssize_t n = readlink(p, link, sizeof link - 1);
+            if (n <= 0) continue;
+            link[n] = 0;
+            const char *addr = strrchr(link, '/');
+            unsigned dom, b, dev, fn;
+            if (sscanf(addr ? addr + 1 : link, "%x:%x:%x.%x", &dom, &b, &dev, &fn) != 4 || (int)b != bus) continue;
+        }
+        for (int h = 0; h < 16; h++) {
+            char dir[160], name[32] = "";
+            snprintf(dir, sizeof dir, "/sys/class/drm/card%d/device/hwmon/hwmon%d", card, h);
+            char p[200];
+            snprintf(p, sizeof p, "%s/name", dir);
+            FILE *f = fopen(p, "r");
+            if (!f) continue;
+            if (!fgets(name, sizeof name, f)) name[0] = 0;
+            fclose(f);
+            if (strncmp(name, "amdgpu", 6) != 0) continue;
+            if (!sysfs_has(dir, "power1_average") && !sysfs_has(dir, "power1_input") && !sysfs_has(dir, "temp1_input"))
+                continue;
+            snprintf(adl.dir, sizeof adl.dir, "%s", dir);
+            break;
+        }
+    }
+    if (adl.dir[0]) rt_log("perfmon: amdgpu hwmon %s", adl.dir);
+    else rt_log("perfmon: no amdgpu hwmon for the rendering GPU; power, temperature and clock stay empty");
+}
+
+static double sysfs_num(const char *name) {   // one number from the hwmon folder, or -1
+    char p[220];
+    snprintf(p, sizeof p, "%s/%s", adl.dir, name);
+    FILE *f = fopen(p, "r");
+    if (!f) return -1;
+    double v = -1;
+    if (fscanf(f, "%lf", &v) != 1) v = -1;
+    fclose(f);
+    return v;
+}
+
+static void adl_sample(PerfStats *s) {
+    if (!adl.dir[0]) return;
+    double w = sysfs_num("power1_average"), t = sysfs_num("temp1_input"), c = sysfs_num("freq1_input");
+    if (w < 0) w = sysfs_num("power1_input");
+    if (w >= 0) s->gpu_power_w = (float)(w / 1e6);       // microwatts
+    if (t >= 0) s->gpu_temp_c = (float)(t / 1000.0);     // millidegrees
+    if (c >= 0) s->gpu_clock_mhz = (float)(c / 1e6);     // hertz
+}
 #endif
 
 // ---- the machine sampler: runs while want is set, twice a second

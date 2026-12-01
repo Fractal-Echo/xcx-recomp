@@ -162,6 +162,7 @@ A separate run from the table above, so the same settings read 37.5 rather than 
    longest frame time over a minute in other busy places (a big fight, Noctilum's forests, Oblivia), with the settings
    named.
 2. A long session on battery in Game Mode: the frame rate and temperatures after half an hour, and the battery drain.
+   The overlay's full panel shows the APU's power, temperature and graphics clock (from amdgpu's hwmon files).
 3. An LCD Deck's numbers in the places above.
 4. LCD or OLED, the SteamOS version (Settings > System, or `/etc/os-release`), and the game update.
 5. Anything that looks stretched or cut off: the game draws 16:9 only, so the profile keeps black bars above and
