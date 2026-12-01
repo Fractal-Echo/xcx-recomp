@@ -18,9 +18,13 @@ typedef void (*PlatThreadFn)(void *arg);
 
 // Starts fn(arg) on a new thread named name (shown in debuggers and profilers; may be NULL). NULL on failure.
 PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name);
-// The same with the stack size given: stack bytes reserved for the thread (0: PLAT_STACK_DEFAULT). The default is the
-// same on every OS, so a thread that fits on Windows fits elsewhere.
+// The same with the stack size given: stack bytes reserved for the thread (0: PLAT_STACK_DEFAULT; less than
+// PLAT_STACK_MIN: PLAT_STACK_MIN). The default is the same on every OS, so a thread that fits on Windows fits elsewhere.
+// The minimum is there because Linux gives a thread exactly the stack it is asked for and glibc's printf puts a work
+// buffer as large as a %.*s precision on it, so a small stack overflows on a long log line. Reserving more costs no
+// memory: the pages are mapped when a thread touches them.
 #define PLAT_STACK_DEFAULT (16u << 20)
+#define PLAT_STACK_MIN (1u << 20)
 PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack);
 // Starts a thread nobody joins (plat_thread_new_ex + plat_thread_detach). 1 on success.
 int plat_thread_spawn(PlatThreadFn fn, void *arg, const char *name, size_t stack);

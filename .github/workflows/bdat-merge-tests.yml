@@ -49,6 +49,8 @@ jobs:
           python tests/bdat_merge_test.py -v
           python tests/mods_priority_test.py -v
           python tests/romfs_mods_test.py -v
+          # plat_thread_new_ex's minimum stack, on the real platform file of each system (tests/thread_stack_check.c)
+          python tests/thread_stack_test.py -v
       # The merge's game side (runtime/bdat_merge_serve.c: its threads, the quick check and the cache check; the
       # archive hook and the mod list in romfs_mods.c; the library's lists in mod_library.c; Restart in main.c) and the
       # platform file it needs file times, file identities and the restart's process start from are built only with
