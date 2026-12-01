@@ -319,14 +319,14 @@ static int fonts_up(float scale) {
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
         if (size <= 100) { free(data[i]); data[i] = NULL; continue; }   // ImGui rejects font data this small
-        merged++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
         b.BuildRanges(&ranges[i]);
         ImFontConfig mc;
         mc.MergeMode = true;
         mc.FontDataOwnedByAtlas = false;
-        fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
+        ImFont *f = fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
+        if (f) merged++;
     }
     // The menu can be Simplified Chinese: merge the glyphs of every Chinese menu string and of
     // the cheat names the Cheats tab draws, from the same system font.
@@ -345,7 +345,8 @@ static int fonts_up(float scale) {
             ImFontConfig zc;
             zc.MergeMode = true;
             zc.FontDataOwnedByAtlas = false;
-            fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
+            ImFont *zf = fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
+            if (!zf) rt_log("menu: the zh-Hans font file did not load");
         }
     }
     vk_queue_lock();   // the upload submits on the queue and waits for it
