@@ -15,6 +15,10 @@ sets or code checks are missing, and the menu leaves their rows out.
 At the defaults the game runs its own code: the `grass` and `crowd` patch sets are off and Object detail range writes
 nothing. Only `grasspool`, the larger grass heap below, is always on.
 
+On a Steam Deck these rows can cost frames, Crowd distance most of all. Values that hold the Deck's 40 fps limit, with
+the measurements, are in the Steam Deck guide: [step 4](steam-deck.md#recommended-setup) and
+[Graphics rows](steam-deck.md#graphics-rows).
+
 ## Grass distance
 
 Grass pops in close to the character because each grass layer loads only within a fixed range of the camera: 10 to
