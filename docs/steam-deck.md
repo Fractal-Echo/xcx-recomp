@@ -139,6 +139,27 @@ A separate run from the table above, so the same settings read 37.5 rather than 
 | `render_scale` 50 / 75 / 100, `fps_limit` 60 | 41.0 / 39.5 / 37.0 fps; 10.5 / 10.7 / 11.0 W | 34.4 / 34.2 / 33.2 fps; 10.3 / 10.6 / 10.8 W |
 | `crowd_distance` 4, `fps_limit` 60 | | 26.8 fps, p99 47 ms |
 
+### Graphics pipeline libraries
+
+On the Deck under RADV the game builds whole pipelines by default instead of fast-linking them from graphics pipeline
+libraries; `gpl = 1` in the `[performance]` section of `xcx.ini` (or `XCX_GPL=1`) turns the libraries back on.
+
+With the shader caches prepared, the first frame that draws the world after arriving in a new area needs every pipeline
+at once. On 2026-11-27 fast-linked pipelines kept the GPU busy 0.7 to 2.3 s on that frame; whole pipelines took a
+steady 1.05 s, about 0.87 s of it building on the CPU.
+
+Steady play, on 2026-12-01 with a development build of master and this default (without the profile-guided
+optimization of the builds above, and newer than they are), `replay_async = 1`, `fps_limit` 60, the same build with
+and without `XCX_GPL=1`, two boots of each after a warm-up, alternating:
+
+| Place | Libraries off (the default) | On |
+|---|---|---|
+| Field | 53.2 fps, p99 26.3 ms, 13.25 W | 51.8 fps, p99 26.7 ms, 13.25 W |
+| New Los Angeles | 47.0 fps, p99 29.5 ms, 12.90 W | 45.9 fps, p99 29.5 ms, 12.95 W |
+
+Off was faster in all four pairs, by 2.8% in the open and 2.4% in the city, at the same power. At the profile's
+40 fps limit both hold 40.
+
 ### What this says about the Deck
 
 - **The CPU's work per frame is the limit, not the GPU.** With `replay_async` off, no limit above 40 changes the frame

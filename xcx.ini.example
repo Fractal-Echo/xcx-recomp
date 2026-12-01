@@ -258,7 +258,8 @@
 # game runs, and the threads for it (1 to 16; default: an eighth of the CPU threads, 1 to 4).
 # shader_prepare = 1
 # shader_prepare_threads = 2
-# Vulkan graphics pipeline library, 0 or 1. Default: on, except on AMD's driver for RDNA 1 and 2 (RX 5000 and 6000).
+# Vulkan graphics pipeline library, 0 or 1. Default: on, except on AMD's driver for RDNA 1 and 2 (RX 5000 and 6000)
+# and on the Steam Deck under RADV.
 # gpl = 1
 
 # Textures and memory.
