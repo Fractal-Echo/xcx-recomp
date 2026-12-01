@@ -690,7 +690,8 @@ class RecentTest(unittest.TestCase):
         from installer import steps
         ctx = SimpleNamespace(dest=self.tmp / 'ro')
         for locked, want in ((True, 'compile.exe_in_use'), (False, 'prepare.no_write')):
-            with mock.patch.object(steps.Prepare, 'prepare', side_effect=PermissionError(13, 'denied', 'x.bin')),                     mock.patch.object(steps, 'exe_locked', return_value=locked):
+            with mock.patch.object(steps.Prepare, 'prepare', side_effect=PermissionError(13, 'denied', 'x.bin')), \
+                 mock.patch.object(steps, 'exe_locked', return_value=locked):
                 with self.assertRaises(runner.InstallError) as e:
                     steps.Prepare().run(ctx)
             self.assertEqual(e.exception.id, want)
