@@ -24,7 +24,7 @@
 // and the packed time reads the asked minute or the one after: logged "tod: set 06:10 -> 18:30: clock reads 18:30".
 // The update recomputes the time period from the packed time; the light follows at its next whole-second tick. A set
 // that doesn't hold (the update undid it, or a load overwrote it) is written again, for up to 10 s, then logged
-// MISSED. Jumps due together go in time order, one at a time.
+// MISSED. Jumps are set one at a time, the one with the earliest due moment first, whatever order the key lists them in.
 #include "day_length.h"
 #include "host.h"
 #include "platform/platform.h"
@@ -193,7 +193,8 @@ void test_time_init(void) {
         if ((log_every = parse_secs(e)) < 0.5)
             rt_log("tod: XCX_TIME_OF_DAY_LOG=\"%s\" is not a number of seconds from 0.5", e), log_every = 0;
     }
-    test_hooks_on_frame(tod_frame);
+    // the per-frame work only for a run that can ask for a set or the log: a key above, or a plan (its "time" lines)
+    if (on || then || lg || test_key_set("XCX_MENU_TEST_CAL")) test_hooks_on_frame(tod_frame);
 }
 
 // Every present, from test_hooks_frame (after day_length.c's update, so a held clock reads its held time).
@@ -233,7 +234,11 @@ static void tod_frame(uint64_t frame) {
             if (pending.held_ns) {   // it held, and the line ran out in the light wait
                 fmt_hm(pending.held_min / 60.0, got, sizeof got);
                 rt_log("tod: set %s -> %s: clock reads %s (its plan line had already timed out)", a, want, got);
-            } else rt_log("tod: set %s -> %s dropped (its plan line was withdrawn); the clock reads %s", a, want, got);
+            } else if (off <= 1)   // the clock reads the set as the line is withdrawn: held, or written and not yet
+                                   // seen by the game's update (it may still undo it, and nothing writes it again)
+                rt_log("tod: set %s -> %s: clock reads %s (%s its plan line was withdrawn)", a, want, got,
+                       s != pending.stamp ? "held as" : "written, not yet confirmed, when");
+            else rt_log("tod: set %s -> %s dropped (its plan line was withdrawn); the clock reads %s", a, want, got);
             pending.on = 0;
             return;
         }

@@ -4,7 +4,8 @@
 //                        (default unset: the game's own). Read at start.
 //   XCX_WEATHER=clear    the clear row, CLEAR_ROW below
 //   XCX_WEATHER=game     the game's own weather, but log its changes
-//   plan line "weather N|clear|game"   the same from that point of a test plan (XCX_WEATHER must have armed the set)
+//   plan line "weather N|clear|game"   the same from that point of a test plan (XCX_WEATHER must have armed the set;
+//                        without it the line is logged as needing the key)
 //
 // Every weather roll goes through one function, main+0xe2964 (the weather manager, a row id), at load and on every
 // later roll. Set "weather" (recomp/patches-upd.txt) makes it store the row it was asked for and the manager on the
@@ -120,8 +121,15 @@ static void weather_frame(uint64_t frame) {
 
 // Plan line "weather N|clear|game": the next weather change applies that row. The game rolls the weather when the
 // player changes area or the hour turns, so the line takes effect then, not at once.
+static int armed;   // XCX_WEATHER armed the patch set: only then does a plan line have something to change
+
 static int weather_line(const char *args, uint64_t frame) {
     (void)frame;
+    if (!armed) {   // known, so a plan without the key doesn't read as a typo ("not understood")
+        rt_log("weather: plan line \"weather %s\" ignored: it needs XCX_WEATHER to have armed the weather "
+               "patch (see the start-up \"weather:\" line)", args);
+        return 0;
+    }
     long row = parse_row(args);
     if (row < 0) rt_log("weather: plan line \"weather %s\": give a row 1..%d, clear or game", args, MAX_ROW);
     else {
@@ -134,6 +142,7 @@ static int weather_line(const char *args, uint64_t frame) {
 
 // boot.c, after rt_patches_init, behind TEST_HOOKS_ON().
 void test_weather_init(void) {
+    test_plan_op("weather", weather_line);
     if (!test_key_set("XCX_WEATHER")) return;
     const char *v = test_key("XCX_WEATHER");
     int set = rt_patch_set("weather");
@@ -150,8 +159,8 @@ void test_weather_init(void) {
     __atomic_store_n((uint32_t *)((uint8_t *)rt_patch_page() + WEATHER_ACCEPTED_PAGE), 0u, __ATOMIC_RELAXED);
     pin((uint32_t)row);
     rt_patch_switch(set, 1);
+    armed = 1;
     test_hooks_on_frame(weather_frame);
-    test_plan_op("weather", weather_line);
     if (row)
         rt_log("weather: pinned to row %ld%s (XCX_WEATHER=%s); each change logs \"weather: applied row\"", row,
                row == CLEAR_ROW ? " (clear in Primordia)" : "", v);
