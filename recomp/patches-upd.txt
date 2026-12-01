@@ -309,6 +309,17 @@ site xcx60 main 89c778 72a7a108 @page:x8 b9407908
 site xcx60 main 8c439c 72a7a108 @page:x8 b9407908
 site xcx60 main 8d1fb8 72a7a108 @page:x8 b9407908
 site xcx60 main 8f4538 72a7a108 @page:x8 b9407908
+# The AM Terminal's level bar (#263): Manage AMs (main+0x6cbc88, called once per update while it runs) moves an amount
+# into a manufacturer by a fixed share per update: on an investment main+0x6cee60 stores the amount at +0x174 and a
+# twentieth of it at +0x178, so the bar filled in 20 updates, two thirds of a second at 30 fps and an eighth at 165.
+# In state 4 (+0xf8) each update invests a whole number of Miranium, min(+0x178, what is left), through the game's own
+# calls; a fraction of that step would round to 0 and never finish. So that state runs once per 30 fps frame: each
+# update adds the patch page's +0x4c (30 / frame rate) to an accumulator at page +0x200, and when it holds less than
+# 1 the update returns "not done" (main+0x6cbe94) without a step; otherwise it takes the whole part off and steps.
+# In state 5 the step is a float added to the bar (+0x164), so it is the step times +0x4c. x9 and x10 are free in
+# the function, s1 to s3 are written before their next read.
+site xcx60 main 6cbcbc bd417a60 @page:x9 bd404d21 bd420122 1e212842 1e38004a 1e220143 1e233842 bd020122 bd417a60 34000eca
+site xcx60 main 6cbe30 bd417a60 bd417a60 @page:x9 bd404d21 1e210800
 
 # The HUD's text windows (#116: the yellow tips at the lower left, among others): opening one (main+0x5d870c,
 # main+0x5d8ebc, main+0x5d966c) stores its data row's DispTime column, a count of 30 fps frames, at +0x2a of the window,
