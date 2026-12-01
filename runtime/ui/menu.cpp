@@ -313,20 +313,20 @@ static int fonts_up(float scale) {
     fa->AddFontFromMemoryTTF((void *)roboto_ttf, (int)sizeof roboto_ttf, 26.0f * scale, &fc, kRanges);
     uint8_t *data[N] = {};
     ImVector<ImWchar> ranges[N];
-    int merged = 0;
+    int tried = 0;
     for (int i = 0; i < N; i++) {
         char path[512];
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
         if (size <= 100) { free(data[i]); data[i] = NULL; continue; }   // ImGui rejects font data this small
+        tried++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
         b.BuildRanges(&ranges[i]);
         ImFontConfig mc;
         mc.MergeMode = true;
         mc.FontDataOwnedByAtlas = false;
-        ImFont *f = fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
-        if (f) merged++;
+        fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
     }
     // The menu can be Simplified Chinese: merge the glyphs of every Chinese menu string and of
     // the cheat names the Cheats tab draws, from the same system font.
@@ -345,8 +345,7 @@ static int fonts_up(float scale) {
             ImFontConfig zc;
             zc.MergeMode = true;
             zc.FontDataOwnedByAtlas = false;
-            ImFont *zf = fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
-            if (!zf) rt_log("menu: the zh-Hans font file did not load");
+            fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
         }
     }
     vk_queue_lock();   // the upload submits on the queue and waits for it
@@ -356,7 +355,7 @@ static int fonts_up(float scale) {
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
     free(zdata);
-    rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts", 26.0f * scale, merged, (int)N);
+    rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts (attempted)", 26.0f * scale, tried, (int)N);
     g_font_scale = ok ? scale : 0;
     return ok;
 }
