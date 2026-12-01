@@ -45,3 +45,6 @@ jobs:
       # -Wno-bitwise-instead-of-logical: Ubuntu's clang warns on runtime/simd_fp.h (macro FOK, through host.h).
       - name: Compile the Day and night runtime files
         run: clang -std=gnu11 -fsyntax-only -Wall -Wextra -Werror -Wno-bitwise-instead-of-logical -Iruntime runtime/day_length.c runtime/dawn_dusk.c
+      # tools/dev_build.py's lift key, its fallbacks and its install, with stand-ins for the tools it runs. No game files.
+      - name: Dev build test
+        run: python tests/dev_build_test.py -v
