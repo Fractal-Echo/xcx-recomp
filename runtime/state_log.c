@@ -549,7 +549,9 @@ void state_log_start(void) {
     }
     main_base = ldr_module(0)->base;
     t0 = plat_now_ms();
-    if (!plat_thread_spawn(state_thread, NULL, "state_log", 128 << 10)) {
+    // the default stack (reserved, touched pages only): the state lines go through rt_log with a precision of PART
+    // characters, and glibc's printf takes a work buffer of that size on the stack; 128 KB overflowed on Linux
+    if (!plat_thread_spawn(state_thread, NULL, "state_log", 0)) {
         rt_log("state_log: no thread");
         main_base = 0;   // nothing will write: notes, syncs and the crash block do nothing
     }
