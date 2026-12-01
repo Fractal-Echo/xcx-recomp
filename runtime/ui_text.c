@@ -1688,8 +1688,9 @@ const char *ui_text_in(const char *lang, UiTextId id) {
 
 const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language()), id); }
 
-// The menu language, re-read when cfg_version changes. XCX_MENU_LANG "ru" or "en"; anything else (unset included)
-// follows the system UI language: Russian for "ru", "ru-RU", ..., else English.
+// The menu language, re-read when cfg_version changes. XCX_MENU_LANG "ru", "en" or Chinese (zh, zh-Hans,
+// zh-CN, zh-Hant); anything else (unset included) follows the system UI language: Russian for "ru",
+// "ru-RU", ..., Chinese for "zh", ..., else English.
 static const char *resolve_menu_lang(void) {
     const char *v = cfg_value("XCX_MENU_LANG");
     if (v && (!strcmp(v, "zh") || !strcmp(v, "zh-Hans") || !strcmp(v, "zh-CN") || !strcmp(v, "zh-Hant")))

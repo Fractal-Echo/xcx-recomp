@@ -318,6 +318,7 @@ static int fonts_up(float scale) {
         char path[512];
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
+        if (size <= 100) { free(data[i]); data[i] = NULL; continue; }   // ImGui rejects font data this small
         merged++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
@@ -335,6 +336,7 @@ static int fonts_up(float scale) {
         char zpath[512];
         uint64_t zsize = 0;
         zdata = plat_font_path("zh-Hans", zpath, sizeof zpath) ? plat_file_read(zpath, &zsize) : NULL;
+        if (zdata && zsize <= 100) { free(zdata); zdata = NULL; }   // ImGui rejects font data this small
         if (zdata) {
             ImFontGlyphRangesBuilder b;
             for (int id = 0; id < UI_TEXT_COUNT; id++) b.AddText(ui_text_in("zh-Hans", (UiTextId)id));
