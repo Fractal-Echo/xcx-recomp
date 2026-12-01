@@ -327,12 +327,32 @@ static int fonts_up(float scale) {
         mc.FontDataOwnedByAtlas = false;
         fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
     }
+    // The menu can be Simplified Chinese: merge the glyphs of every Chinese menu string and of
+    // the cheat names the Cheats tab draws, from the same system font.
+    uint8_t *zdata = NULL;
+    ImVector<ImWchar> zr;
+    {
+        char zpath[512];
+        uint64_t zsize = 0;
+        zdata = plat_font_path("zh-Hans", zpath, sizeof zpath) ? plat_file_read(zpath, &zsize) : NULL;
+        if (zdata) {
+            ImFontGlyphRangesBuilder b;
+            for (int id = 0; id < UI_TEXT_COUNT; id++) b.AddText(ui_text_in("zh-Hans", (UiTextId)id));
+            for (int i = 0, n = cheats_count(); i < n; i++) b.AddText(cheats_row(i).name);
+            b.BuildRanges(&zr);
+            ImFontConfig zc;
+            zc.MergeMode = true;
+            zc.FontDataOwnedByAtlas = false;
+            fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
+        }
+    }
     vk_queue_lock();   // the upload submits on the queue and waits for it
     int ok = ImGui_ImplVulkan_CreateFontsTexture();
     vk_queue_unlock();
     fa->ClearInputData();   // the glyphs are in the texture: the font files and the pixels are not needed again
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
+    free(zdata);
     rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts", 26.0f * scale, merged, (int)N);
     g_font_scale = ok ? scale : 0;
     return ok;
@@ -862,8 +882,9 @@ static void tab_game(float scale) {
     opt_toggle("XCX_CHEATS", UI_MENU_CHEATS, UI_MENU_CHEATS_DESC);
     opt_group(UI_MENU_LANG_GROUP);
     row_game_lang();
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU};
-    opt_choice("XCX_MENU_LANG", UI_MENU_MENU_LANG, langs, 3, UI_MENU_MENU_LANG_DESC);
+    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
+                                     UI_MENU_LANGNAME_ZH_HANS};
+    opt_choice("XCX_MENU_LANG", UI_MENU_MENU_LANG, langs, 4, UI_MENU_MENU_LANG_DESC);
     opt_group(UI_MENU_DAY_NIGHT_GROUP);   // the in-game clock and its light: Day length, Dawn and dusk, Night darkness
     row_day_length();
     row_dawn_dusk();
@@ -1098,12 +1119,13 @@ static const char *pad_layout_note(void) {
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
     static const char *const glyph_values[] = {"auto","original","playstation","xbox","steam","keyboard"};
-    static const char *const glyph_names[] = {"Automatic","Nintendo Switch","PlayStation","Xbox","Steam Controller","Keyboard/Mouse"};
+    const char *glyph_names[] = {menu_text(UI_MENU_GLYPH_AUTOMATIC), "Nintendo Switch", "PlayStation", "Xbox",
+                                 menu_text(UI_MENU_GLYPH_STEAM), menu_text(UI_MENU_GLYPH_KEYBOARD)};
     if (!glyph_build_supported()) opt_disable_next(UI_MENU_GLYPH_UNSUPPORTED);
     opt_choice_list("XCX_GLYPH_STYLE", UI_MENU_GLYPH_STYLE, glyph_values, glyph_names, GLYPH_STYLE_COUNT,
                     UI_MENU_GLYPH_STYLE_DESC);
     static const char *const appearance_values[] = {"colored","standard"};
-    static const char *const appearance_names[] = {"Colored","Standard"};
+    const char *appearance_names[] = {menu_text(UI_MENU_GLYPH_COLORED), menu_text(UI_MENU_GLYPH_STANDARD)};
     if (!glyph_build_supported()) opt_disable_next(UI_MENU_GLYPH_UNSUPPORTED);
     opt_choice_list("XCX_GLYPH_APPEARANCE", UI_MENU_GLYPH_APPEARANCE, appearance_values, appearance_names, 2,
                     UI_MENU_GLYPH_APPEARANCE_DESC);
