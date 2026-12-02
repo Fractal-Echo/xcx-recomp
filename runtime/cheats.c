@@ -135,7 +135,10 @@ static void state_read(void) {
             if (!s) rt_fatal("cheats: out of memory");
             memcpy(s, text + i, b - i);
             s[b - i] = 0;
-            state_push(s);
+            // One line per cheat: state_set takes out one, so a second copy would switch the cheat on again at the next
+            // start. Builds that missed a first line behind a BOM added such a copy when the cheat was switched on.
+            if (state_find(s) >= 0) free(s);
+            else state_push(s);
         }
         i = e + 1;
     }

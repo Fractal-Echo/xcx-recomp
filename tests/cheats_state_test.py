@@ -74,6 +74,10 @@ class CheatsState(unittest.TestCase):
     def test_bom_with_crlf_and_comments(self):
         self.assertEqual(self.lines(BOM + b'# kept by hand\r\nBuilt-in\tA\r\nmod\tB\r\n'), ['Built-in|A', 'mod|B'])
 
+    def test_a_repeated_cheat_counts_once(self):
+        # what a build that missed the line behind the BOM left after the cheat was switched on again in the menu
+        self.assertEqual(self.lines(BOM + b'Built-in\tA\nmod\tB\nBuilt-in\tA\n'), ['Built-in|A', 'mod|B'])
+
     def test_bom_alone_and_empty(self):
         self.assertEqual(self.lines(BOM), [])
         self.assertEqual(self.lines(b''), [])
