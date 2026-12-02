@@ -51,7 +51,7 @@ To use less power, `fps_limit = 30` (*Frame rate limit* on the *Display* tab) ho
 setting off, at 10.3 to 10.4 W of APU power in the same measurements. That points to a longer battery, but battery
 drain itself is not measured yet.
 
-The row under *GPU frame prep on its own thread*, *Snapshot GPU data at submit* (`mirror_cow`), does nothing on the
+The row under *GPU frame prep on its own thread*, *Snapshot GPU data at submit* (`mirror_cow`), is greyed out: it does nothing on the
 Deck: it snapshots the device-local mirrors a discrete GPU gets of the game's memory pools, and the Deck's integrated
 GPU gets none.
 

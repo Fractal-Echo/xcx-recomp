@@ -1413,12 +1413,13 @@ static void tab_advanced(float scale) {
     static const UiTextId preempt[] = {UI_MENU_PREEMPT_OFF, UI_MENU_PREEMPT_ON, UI_MENU_PREEMPT_INHERIT};   // 0|1|2
     opt_choice("XCX_ASYNC_PREEMPT", UI_MENU_ASYNC_PREEMPT, preempt, 3, UI_MENU_ASYNC_PREEMPT_DESC);
     opt_toggle("XCX_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
-    // A sub-row: the snapshot copies mirrored pools, and only with the replay on its own thread (vk_memory.c
-    // mirror_mode). Without either it stays, greyed out with the reason.
-    opt_indent_next();
-    if (!cfg_bool("XCX_REPLAY_ASYNC")) opt_disable_next(UI_MENU_MIRROR_COW_NEEDS_REPLAY);
-    else if (!vk_mirror_on) opt_disable_next(UI_MENU_MIRROR_COW_NO_MIRROR);
-    opt_toggle("XCX_MIRROR_COW", UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC);
+    if (cfg_bool("XCX_REPLAY_ASYNC")) {   // a sub-row: the snapshot exists only with the replay on its own thread
+        opt_indent_next();
+        // It copies mirrored pools (vk_memory.c mirror_mode). Whether pools are mirrored is this start's answer, as GPU
+        // memory mode applies after a restart too.
+        if (!vk_mirror_on) opt_disable_next(UI_MENU_MIRROR_COW_NO_MIRROR);
+        opt_toggle("XCX_MIRROR_COW", UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC);
+    }
     opt_toggle("XCX_FREE_CORES", UI_MENU_FREE_CORES, UI_MENU_FREE_CORES_DESC);
     opt_toggle("XCX_TIMER_1MS", UI_MENU_TIMER_1MS, UI_MENU_TIMER_1MS_DESC);
     opt_toggle("XCX_FAST_CORES", UI_MENU_FAST_CORES, UI_MENU_FAST_CORES_DESC);
