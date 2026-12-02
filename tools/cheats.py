@@ -53,6 +53,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'recomp'))
 import flags  # noqa: E402
+import hook_checks  # noqa: E402
 from lifter import Lifter  # noqa: E402
 from nso import Nso  # noqa: E402
 
@@ -571,6 +572,15 @@ def mixed(main, c, os_, cw, shared):
         f'#{k + 1}:' + ','.join(f'{st[a]:X}' if a in st else '*' for a in words) for k, st in table)
 
 
+def leave_out_refused(c):
+    """A cheat that changes an instruction one of the port's hooks needs: gen.py would refuse its patch, and Setup would
+    then build the game without any code cheat. It alone becomes unsupported, with the reason."""
+    why = hook_checks.refusal({a for group in (c.sites, *c.states) for a in group})
+    if why:
+        c.kind, c.note, c.buttons = 'unsupported', f'it changes code the port itself hooks ({why})', 0
+        c.sites, c.states, c.writes = {}, [], {}
+
+
 MAX_SHARERS = 8   # code cheats of one file at one site that combine() tries every subset of
 
 
@@ -637,6 +647,8 @@ def main():
     sets, sites, status = [], [], []
     for c in cheats:
         classify(m, c, shared)
+        if bid == hook_checks.BUILD[:16].upper():   # Setup's one build, and the only one that gets the hooks
+            leave_out_refused(c)
         label = c.name.encode('ascii', 'replace').decode()   # recomp/patches.py reads the file as ASCII
         groups = [('', c.sites)] if c.sites else [(f'_{k + 1}', st) for k, st in enumerate(c.states)]
         for suffix, group in groups:
