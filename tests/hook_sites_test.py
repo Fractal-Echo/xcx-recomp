@@ -8,6 +8,7 @@ first instruction).
 """
 import sys
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,6 +95,14 @@ class HookSites(unittest.TestCase):
     def test_mod_state(self):
         self.check(mod_state)
         self.mismatch(mod_state)
+
+    def test_mod_state_refuses_patch_on_hook_site(self):
+        # a patch there would make the generator emit only the patch and drop the hook: refused, naming the site
+        mod_state.validate_patches(SimpleNamespace(sites={'main': {0x1234: None}}))
+        mod_state.validate_patches(SimpleNamespace(sites={'subsdk0': {mod_state.GRANT: None}}))
+        for off in sorted({*mod_state.WORDS, *mod_state.ENTRIES, *mod_state.AFTER}):
+            with self.assertRaisesRegex(ValueError, f'main\+{off:#x}'):
+                mod_state.validate_patches(SimpleNamespace(sites={'main': {off: None}}))
 
 
 if __name__ == '__main__':

@@ -948,6 +948,7 @@ def main():
     table = patches.load(args.patches, mods) if args.patches else patches.Table()
     load_menu.validate_patches(table)
     dev_warp.validate_patches(table)
+    mod_state.validate_patches(table)
     if args.mod_menu_hook:
         mod_menu.validate_patches(table)
     write_if_changed(args.out / 'patches.h', patches.header_text(table, GENERATED_MARKER))

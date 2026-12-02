@@ -63,3 +63,12 @@ def entry(mod, address):
 def after(mod, address):
     """C to run after the instruction at address, or None."""
     return AFTER.get(address - mod.base)
+
+
+def validate_patches(table):
+    """An instruction patch replaces the instruction a hook checks or sits on: on a patched site the generator emits only
+    the patch, so the hook would be lost without a word. Any patch on a checked word, a hooked function's entry or an
+    after site is refused."""
+    for off in table.sites.get('main', {}):
+        if off in WORDS or off in ENTRIES or off in AFTER:
+            raise ValueError(f'Mod state: patch at the hooked site main+{off:#x}')
