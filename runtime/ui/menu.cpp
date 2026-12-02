@@ -1250,7 +1250,10 @@ static void reset_all(void) {
     int n = 0;
     while (cfg_meta_at(n)) n++;
     const char **keys = (const char **)malloc((size_t)(n ? n : 1) * sizeof *keys);
-    if (!keys) return;
+    if (!keys) {
+        rt_log("menu: out of memory, no setting was reset");
+        return;
+    }
     for (int i = 0; i < n; i++) keys[i] = cfg_meta_at(i)->key;
     int done = cfg_reset(keys, n);
     free(keys);
