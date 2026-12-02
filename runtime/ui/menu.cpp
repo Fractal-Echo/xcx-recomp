@@ -32,6 +32,7 @@ extern "C" {
 extern "C" {
 #include "cfg.h"
 #include "cheats.h"
+#include "ov.h"
 #include "mods.h"
 #include "mod_settings.h"
 #include "mod_menu.h"
@@ -66,6 +67,7 @@ int rt_objlod_status(float *now_m, float *max_m, float *busy_ms, float *budget_m
 int rt_crowd_available(void);
 int rt_effects_available(void);   // vk_exec_draw.c: the Effects rows apply on this build
 }
+extern "C" const char *menu_lang(void);   // ui_text.c: the language menu_text uses now
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin and Cyrillic glyphs.
 #pragma clang diagnostic push
@@ -216,6 +218,8 @@ static int g_failed_flag() { return g_failed.load(std::memory_order_relaxed); }
 static int g_vk_ok;               // back end initialised for g_vk_fmt
 static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
+static const char *g_font_lang;   // the menu language the font atlas was built for
+static int g_font_game_zh;        // the atlas includes the text entry's Chinese labels (game language)
 static float g_style_scale;       // the scale the style was last sized for
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
@@ -306,6 +310,8 @@ static const struct { const char *lang; UiTextId name; } kCjk[] = {
 
 static int fonts_up(float scale) {
     enum { N = sizeof kCjk / sizeof *kCjk };
+    const char *lang = menu_lang();
+    bool game_zh = !strcmp(ui_text_lang(ov_language()), "zh-Hans");
     ImFontAtlas *fa = ImGui::GetIO().Fonts;
     fa->Clear();
     ImFontConfig fc;
@@ -313,13 +319,13 @@ static int fonts_up(float scale) {
     fa->AddFontFromMemoryTTF((void *)roboto_ttf, (int)sizeof roboto_ttf, 26.0f * scale, &fc, kRanges);
     uint8_t *data[N] = {};
     ImVector<ImWchar> ranges[N];
-    int tried = 0;
+    int merged = 0;
     for (int i = 0; i < N; i++) {
         char path[512];
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
         if (size <= 100) { free(data[i]); data[i] = NULL; continue; }   // ImGui rejects font data this small
-        tried++;
+        merged++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
         b.BuildRanges(&ranges[i]);
@@ -328,19 +334,39 @@ static int fonts_up(float scale) {
         mc.FontDataOwnedByAtlas = false;
         fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
     }
-    // The menu can be Simplified Chinese: merge the glyphs of every Chinese menu string and of
-    // the cheat names the Cheats tab draws, from the same system font.
+    // A Simplified Chinese menu needs every Chinese menu string; a cheat name or the menu's text entry (game language)
+    // can need some too. When nothing does, the language names above already have their glyphs, so skip the extra load.
     uint8_t *zdata = NULL;
+    uint64_t zsize = 0;
     ImVector<ImWchar> zr;
     {
-        char zpath[512];
-        uint64_t zsize = 0;
-        zdata = plat_font_path("zh-Hans", zpath, sizeof zpath) ? plat_file_read(zpath, &zsize) : NULL;
-        if (zdata && zsize <= 100) { free(zdata); zdata = NULL; }   // ImGui rejects font data this small
-        if (zdata) {
-            ImFontGlyphRangesBuilder b;
+        bool need = !strcmp(lang, "zh-Hans");
+        ImFontGlyphRangesBuilder b;
+        if (need)
             for (int id = 0; id < UI_TEXT_COUNT; id++) b.AddText(ui_text_in("zh-Hans", (UiTextId)id));
-            for (int i = 0, n = cheats_count(); i < n; i++) b.AddText(cheats_row(i).name);
+        for (int i = 0, n = cheats_count(); i < n; i++) {
+            const char *name = cheats_row(i).name;
+            for (const unsigned char *p = (const unsigned char *)name; *p; p++) {
+                if (*p < 0x80) continue;
+                b.AddText(name);
+                need = true;
+                break;
+            }
+        }
+        // The menu's text entry draws these with the game language (ui_text), not the menu language.
+        if (game_zh) {
+            static const UiTextId kTextEntry[] = {UI_SWKBD_TITLE, UI_SWKBD_PROMPT, UI_SWKBD_OK, UI_SWKBD_CANCEL,
+                                                  UI_SWKBD_SPACE, UI_SWKBD_BACKSPACE, UI_SWKBD_SHIFT,
+                                                  UI_SWKBD_MOMENTARY_SHIFT};
+            for (UiTextId id : kTextEntry) b.AddText(ui_text(id));
+            need = true;
+        }
+        if (need) {
+            char zpath[512];
+            zdata = plat_font_path("zh-Hans", zpath, sizeof zpath) ? plat_file_read(zpath, &zsize) : NULL;
+            if (zdata && zsize <= 100) { free(zdata); zdata = NULL; }   // ImGui rejects font data this small
+        }
+        if (zdata) {
             b.BuildRanges(&zr);
             ImFontConfig zc;
             zc.MergeMode = true;
@@ -355,7 +381,9 @@ static int fonts_up(float scale) {
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
     free(zdata);
-    rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts (attempted)", 26.0f * scale, tried, (int)N);
+    rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts", 26.0f * scale, merged, (int)N);
+    g_font_lang = lang;
+    g_font_game_zh = game_zh;
     g_font_scale = ok ? scale : 0;
     return ok;
 }
@@ -1221,7 +1249,10 @@ static void tab_cheats(float scale) {
             cheats_set(i, !c.enabled);
     }
     opt_group(UI_CHEATS_WHERE);
-    if (opt_button("##cheats_reload", UI_CHEATS_RELOAD, UI_CHEATS_RELOAD_DESC)) cheats_reload();
+    if (opt_button("##cheats_reload", UI_CHEATS_RELOAD, UI_CHEATS_RELOAD_DESC)) {
+        cheats_reload();
+        g_font_scale = 0;   // the atlas may need the glyphs of the reloaded names
+    }
     if (cheats_other_builds()) {
         snprintf(line, sizeof line, menu_text(UI_CHEATS_OTHER_BUILDS), cheats_other_builds());
         opt_text_raw(line);
@@ -3026,6 +3057,9 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     uint64_t t0 = plat_now_ns();
     if (!g_ctx_ok) make_context();
     float scale = menu_scale(t->height);
+    bool game_zh = !strcmp(ui_text_lang(ov_language()), "zh-Hans");
+    if (!g_font_lang || strcmp(g_font_lang, menu_lang()) || g_font_game_zh != game_zh)
+        g_font_scale = 0;   // the atlas is for another language
     if (!vk_up(t) || (g_font_scale != scale && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the menu stays closed");
         g_failed.store(1);

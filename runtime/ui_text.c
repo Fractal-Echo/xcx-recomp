@@ -1069,6 +1069,13 @@ SWKBD_ONLY(text_nl, "Tekstinvoer", "Voer een naam in", "Cross", "OK", "Annuleren
 SWKBD_ONLY(text_pt, "Inserir texto", "Introduz um nome", "Cross", "OK", "Cancelar", "Comando: A = OK, B = Cancelar");
 static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     SWKBD("文字输入", "请输入名字", "Cross", "确定", "取消", "手柄：A 确定，B 取消"),
+    [UI_SWKBD_GRID_HINT] = "手柄：%s 选择按键，%s 确定，%s 取消。十字键或左摇杆移动。%s：退格。%s：删除。按住 %s：Shift。%s：大写锁定。%s / %s：文本光标。",
+    [UI_SWKBD_SHIFT] = "大写锁定",
+    [UI_SWKBD_MOMENTARY_SHIFT] = "Shift",
+    [UI_SWKBD_PALETTE] = "手柄键盘：拉丁字母、数字和空格。也可以用键盘输入。",
+    [UI_SWKBD_SPACE] = "空格",
+    [UI_SWKBD_BACKSPACE] = "退格",
+    [UI_SWKBD_UNBOUND] = "未绑定",
     [UI_MENU_TITLE] = "设置",
     [UI_MENU_TAB_DISPLAY] = "显示",
     [UI_MENU_TAB_GRAPHICS] = "图形",
@@ -1688,21 +1695,36 @@ const char *ui_text_in(const char *lang, UiTextId id) {
 
 const char *ui_text(UiTextId id) { return ui_text_in(ui_text_lang(ov_language()), id); }
 
-// The menu language, re-read when cfg_version changes. XCX_MENU_LANG "ru", "en" or Chinese (zh, zh-Hans,
-// zh-CN, zh-Hant); anything else (unset included) follows the system UI language: Russian for "ru",
-// "ru-RU", ..., Chinese for "zh", ..., else English.
+// 1 when the Simplified Chinese font exists and is large enough for ImGui (it rejects 100 bytes or less).
+static int zh_hans_font_ok(void) {
+    char path[512];
+    if (!plat_font_path("zh-Hans", path, sizeof path)) return 0;
+    return plat_file_size(path) > 100;
+}
+
+// 1 for the system codes that mean Simplified Chinese. zh-Hant, zh-TW, zh-HK and zh-MO are Traditional and stay out.
+static int is_zh_hans_code(const char *code) {
+    return code && (!strcmp(code, "zh") || !strcmp(code, "zh-Hans") || !strcmp(code, "zh-CN") ||
+                    !strcmp(code, "zh-SG") || !strncmp(code, "zh-Hans-", 8));
+}
+
+// The menu language, re-read when cfg_version changes. XCX_MENU_LANG "en", "ru" or Simplified Chinese (zh, zh-Hans,
+// zh-CN); zh-Hant and the other Traditional codes are English here. Anything else (unset included) follows the system
+// UI language: Russian for "ru", "ru-...", Simplified Chinese for the codes above, else English. Simplified Chinese
+// needs a system font, since the menu cannot draw Chinese without one.
 static const char *resolve_menu_lang(void) {
     const char *v = cfg_value("XCX_MENU_LANG");
-    if (v && (!strcmp(v, "zh") || !strcmp(v, "zh-Hans") || !strcmp(v, "zh-CN") || !strcmp(v, "zh-Hant")))
-        return "zh-Hans";
+    if (v && is_zh_hans_code(v)) return zh_hans_font_ok() ? "zh-Hans" : "en";
+    if (v && (!strcmp(v, "zh-Hant") || !strcmp(v, "zh-TW") || !strcmp(v, "zh-HK") || !strcmp(v, "zh-MO")))
+        return "en";
     if (v && !strcmp(v, "ru")) return "ru";
     if (v && !strcmp(v, "en")) return "en";
     const char *sys = plat_ui_language();
-    if (sys && !strncmp(sys, "zh", 2)) return "zh-Hans";
+    if (is_zh_hans_code(sys)) return zh_hans_font_ok() ? "zh-Hans" : "en";
     return sys && (!strcmp(sys, "ru") || !strncmp(sys, "ru-", 3)) ? "ru" : "en";
 }
 
-const char *menu_text(UiTextId id) {
+static const char *menu_lang_cached(void) {
     static _Atomic(const char *) lang = "en";
     static _Atomic unsigned seen = ~0u;
     unsigned v = cfg_version();
@@ -1710,5 +1732,9 @@ const char *menu_text(UiTextId id) {
         atomic_store_explicit(&lang, resolve_menu_lang(), memory_order_relaxed);
         atomic_store_explicit(&seen, v, memory_order_relaxed);
     }
-    return ui_text_in(atomic_load_explicit(&lang, memory_order_relaxed), id);
+    return atomic_load_explicit(&lang, memory_order_relaxed);
 }
+
+const char *menu_lang(void) { return menu_lang_cached(); }
+
+const char *menu_text(UiTextId id) { return ui_text_in(menu_lang_cached(), id); }
