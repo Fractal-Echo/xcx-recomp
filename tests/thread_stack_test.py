@@ -1,7 +1,8 @@
 """plat_thread_new_ex's minimum stack (runtime/platform/platform.h PLAT_STACK_MIN) through tests/thread_stack_check.c,
 built with the real platform file of the system it runs on (linux.c or win32.c; the rest of the game is left out, and
-symbols that file needs from it are never called). On Linux a 128 KB thread that formats a long %.*s line crashed
-before the minimum. No game files.
+symbols that file needs from it are never called). The program has as many thread-locals as the game: on Linux they
+come out of each thread's stack, so without the minimum a 64 KB thread doesn't start and a 128 KB one has almost no stack
+left. No game files.
 
     python tests/thread_stack_test.py      (needs clang: MSYS2 UCRT64, or XCX_CLANG=<path to clang>; it skips without
                                             one, unless XCX_REQUIRE_CLANG=1, as on CI, makes that a failure)

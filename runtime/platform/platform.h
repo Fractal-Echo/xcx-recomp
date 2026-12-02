@@ -20,9 +20,10 @@ typedef void (*PlatThreadFn)(void *arg);
 PlatThread *plat_thread_new(PlatThreadFn fn, void *arg, const char *name);
 // The same with the stack size given: stack bytes reserved for the thread (0: PLAT_STACK_DEFAULT; less than
 // PLAT_STACK_MIN: PLAT_STACK_MIN). The default is the same on every OS, so a thread that fits on Windows fits elsewhere.
-// The minimum is there because Linux gives a thread exactly the stack it is asked for and glibc's printf puts a work
-// buffer as large as a %.*s precision on it, so a small stack overflows on a long log line. Reserving more costs no
-// memory: the pages are mapped when a thread touches them.
+// The minimum is there because glibc takes the program's thread-locals out of every thread's stack, and ours are about
+// 117 KB on Linux (the largest: mod_library.c file_sha, 64 KB; vk_memory.c rhit, 36 KB). A 64 KB thread doesn't start at
+// all there and a 128 KB one keeps 7 KB or less. Keep the minimum well above the thread-locals' size (readelf -lW, TLS).
+// Windows doesn't put them on the stack. Reserving more costs no memory: pages are mapped when a thread touches them.
 #define PLAT_STACK_DEFAULT (16u << 20)
 #define PLAT_STACK_MIN (1u << 20)
 PlatThread *plat_thread_new_ex(PlatThreadFn fn, void *arg, const char *name, size_t stack);
