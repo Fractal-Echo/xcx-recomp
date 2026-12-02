@@ -23,6 +23,13 @@ site xcx60 main 13baa34 72a79108 @page:x8 b9404108
 # measured frame time (frame_rate.c, the real-time step); waiting that long would hold every frame to the slowest
 # recent one. x8 is reloaded before its next use.
 site xcx60 main 13a9af4 1e210800 @page:x8 bd404900
+# The title screen's material animation: each frame main+0x972d18 copies the render scene's step (1.0, 0 while held)
+# to its +0x890, a factor of the material step +0x89c = +0x890 * +0x898, so above 30 fps the lights on the title's Skell
+# ran fast. In the world the materials measured (the sea, a Skell) already advance in real time, and with the step scaled
+# there too the sea ran at half speed at 60 fps; where their rate takes the frame time is not traced. So the factor is the
+# page's +0x7c: 30 / frame rate at the title, 1.0 in the world (frame_rate.c). The scene's +0x894, read by the sky below,
+# stays as set. x8 is reloaded next and s1 is unused in the function.
+site xcx60 main 972dc8 bd089260 @page:x8 bd407d01 1e210800 bd089260
 # The game's frame-rate pick, flag ? 60.0 : 30.0, then stored with its reciprocal (1.0.1 +0xa2ee5c): both arms the
 # limit, the page's +0x44 (x9 is free here: the next use loads it).
 site xcx60 main a1f05c 1e27d001 @page:x9 bd404521
