@@ -100,21 +100,34 @@ static uint64_t rd64(uint64_t a) {
     return rd(a, &v, 8) ? v : 0;
 }
 
-// The player's actor, or 0 when there is none (title screen, load).
-static uint64_t player(void) {
-    uint64_t party = rd64(MAIN + PARTY_GOT), actors = rd64(MAIN + ACTORS_GOT);
+// The party's driven handle: the leader's on foot (+0xc), else (+0x10) the Skell they pilot. 0: no party (title, load).
+static uint32_t driven(void) {
+    uint64_t party = rd64(MAIN + PARTY_GOT);
     uint8_t alt = 0;
-    uint32_t h = 0, serial = 0;
-    if (!party || !actors || !rd(party + 0x16, &alt, 1) || !rd(party + (alt ? 0xc : 0x10), &h, 4)) return 0;
-    if (!(h & 0x7ffff) || (h & 0x80000000u)) return 0;
+    uint32_t h = 0;
+    if (!party || !rd(party + 0x16, &alt, 1) || !rd(party + (alt ? 0xc : 0x10), &h, 4)) return 0;
+    return h & 0x7ffff ? h : 0;
+}
+
+// The player's actor, or 0 when there is none (title screen, load) or the leader pilots a Skell (bit 31 of the handle:
+// not an entry of this table).
+static uint64_t player(void) {
+    uint64_t actors = rd64(MAIN + ACTORS_GOT);
+    uint32_t h = driven(), serial = 0;
+    if (!actors || !h || (h & 0x80000000u)) return 0;
     uint64_t e = actors + (uint64_t)(h >> 19) * 0x18;
     if (!rd(e + 0x20, &serial, 4) || serial != (h & 0x7ffff)) return 0;
     return rd64(e + 0x10);
 }
 
+// In a Skell the pilot's own actor stays where they boarded, so the position comes from the leader's controller (the
+// object ZONE_GOT points at): its +0x110 is a copy of the leader's position, rewritten every frame, that follows the
+// Skell (on the ground and in flight).
 static int player_pos(float p[3]) {
-    uint64_t a = player();
-    return a && rd(a + 0x50, p, 12) && isfinite(p[0]) && isfinite(p[1]) && isfinite(p[2]);
+    uint64_t a = player(), o;
+    if (a) return rd(a + 0x50, p, 12) && isfinite(p[0]) && isfinite(p[1]) && isfinite(p[2]);
+    if (!(driven() & 0x80000000u) || !(o = rd64(rd64(MAIN + ZONE_GOT)))) return 0;
+    return rd(o + 0x110, p, 12) && isfinite(p[0]) && isfinite(p[1]) && isfinite(p[2]);
 }
 
 // The way the leader faces, degrees (0 is +z, 90 is +x).
