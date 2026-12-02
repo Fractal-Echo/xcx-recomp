@@ -1429,7 +1429,8 @@ static void tab_advanced(float scale) {
     row_threads("XCX_LIB_PREBUILD_THREADS", UI_MENU_LIB_PREBUILD_THREADS, UI_MENU_LIB_PREBUILD_THREADS_DESC);
     opt_toggle("XCX_PIPE_PREBUILD", UI_MENU_PIPE_PREBUILD, UI_MENU_PIPE_PREBUILD_DESC);
     row_threads("XCX_PREWARM_XLATE", UI_MENU_PREWARM_XLATE, UI_MENU_PREWARM_XLATE_DESC);
-    opt_toggle("XCX_GPL", UI_MENU_GPL, UI_MENU_GPL_DESC);
+    static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset (the driver decides), 0, 1
+    opt_choice("XCX_GPL", UI_MENU_GPL, dyn, 3, UI_MENU_GPL_DESC);
     opt_toggle("XCX_SHADER_PREPARE", UI_MENU_SHADER_PREPARE, UI_MENU_SHADER_PREPARE_DESC);
     {
         static const char *const vals[] = {"", "1", "2", "4", "8", "16"};   // cfg.c: 1..16
@@ -1465,7 +1466,6 @@ static void tab_advanced(float scale) {
     opt_group(UI_MENU_GROUP_VULKAN);
     if (!validation_layer_present() && !cfg_bool("XCX_VK_VALIDATION")) opt_disable_next(UI_MENU_VK_VALIDATION_MISSING);
     opt_toggle("XCX_VK_VALIDATION", UI_MENU_VK_VALIDATION, UI_MENU_VK_VALIDATION_DESC);
-    static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
     opt_choice("XCX_VK_DYN_VERTEX", UI_MENU_VK_DYN_VERTEX, dyn, 3, UI_MENU_VK_DYN_VERTEX_DESC);
     opt_choice("XCX_VK_DYN_A2C", UI_MENU_VK_DYN_A2C, dyn, 3, UI_MENU_VK_DYN_A2C_DESC);
     opt_toggle("XCX_VK_SUBGROUP_PIN", UI_MENU_VK_SUBGROUP_PIN, UI_MENU_VK_SUBGROUP_PIN_DESC);

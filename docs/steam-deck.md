@@ -141,24 +141,38 @@ A separate run from the table above, so the same settings read 37.5 rather than 
 
 ### Graphics pipeline libraries
 
-On the Deck under RADV the game builds whole pipelines by default instead of fast-linking them from graphics pipeline
-libraries; `gpl = 1` in the `[performance]` section of `xcx.ini` (or `XCX_GPL=1`) turns the libraries back on.
+They are on by default on the Deck. `gpl = 0` in the `[performance]` section of `xcx.ini` (or *Graphics pipeline
+library* on the Advanced tab; after a restart) makes the game build whole pipelines instead.
 
-With the shader caches prepared, the first frame that draws the world after arriving in a new area needs every pipeline
-at once. On 2026-11-27 fast-linked pipelines kept the GPU busy 0.7 to 2.3 s on that frame; whole pipelines took a
-steady 1.05 s, about 0.87 s of it building on the CPU.
+**A first visit.** Measured on 2026-12-02 with a later development build (master with open work merged):
+`replay_async = 1`, `fps_limit` 40, the first 45 s in the world after loading a save, the caches reset before each boot.
+"Prepared" means `--prepare-shaders` had run ([shaders.md](shaders.md)), with the libraries on or off as in the boot;
+"nothing prepared" is an install without the shader seed, or before its preparation. The longest frame of those 45 s in
+each boot:
 
-Steady play, on 2026-12-01 with a development build of master and this default (without the profile-guided
-optimization of the builds above, and newer than they are), `replay_async = 1`, `fps_limit` 60, the same build with
-and without `XCX_GPL=1`, two boots of each after a warm-up, alternating:
+| Place | Libraries off | On (the default) |
+|---|---|---|
+| Field, prepared | 1336, 1068, 1071 ms | 1892, 1286, 205 ms |
+| New Los Angeles, prepared | 1108, 1108, 1095 ms | 297, 285, 291 ms |
+| Field, nothing prepared | 614, 643 ms | 634, 619 ms |
 
-| Place | Libraries off (the default) | On |
+It is one frame near the start of the visit. With the libraries off and the shaders prepared, 0.8 to 1.0 s of it goes
+into building pipelines. With them on almost none does, and why the field's frame still varied from 0.2 to 1.9 s is not
+known. The average was 37 to 39 fps in every boot, on and off alike; it is under the limit because these 45 s include
+the arrival. Over the last 20 s of them every boot averaged 39.8 to 40.0 fps.
+
+**Steady play** is 2 to 3% faster with them off where the limit is not reached; both run above the profile's 40.
+Measured on 2026-12-01 with a development build of master (without the profile-guided optimization of the builds above),
+`replay_async = 1`, `fps_limit` 60, two alternating boots of each after a warm-up:
+
+| Place | Libraries off | On (the default) |
 |---|---|---|
 | Field | 53.2 fps, p99 26.3 ms, 13.25 W | 51.8 fps, p99 26.7 ms, 13.25 W |
 | New Los Angeles | 47.0 fps, p99 29.5 ms, 12.90 W | 45.9 fps, p99 29.5 ms, 12.95 W |
 
-Off was faster in all four pairs, by 2.8% in the open and 2.4% in the city, at the same power. At the profile's
-40 fps limit both hold 40.
+With the libraries off, `--prepare-shaders` builds only the compute shaders into the driver's cache (3 of the 25,346
+variants). If it ran that way, run `xcx --warm-shaders` once after turning them back on, with the same
+`MESA_SHADER_CACHE_DIR` as the game if one is set.
 
 ### What this says about the Deck
 
