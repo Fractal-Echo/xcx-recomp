@@ -57,6 +57,7 @@ double frame_step_limit_hz(void);
 const char *vk_dlss_mode(void);   // vk_dlss.c: "DLAA", "Quality", ... as DLSS last ran; NULL while off
 int vk_dlss_wanted(void);
 int rt_day_length_state(void);
+extern int vk_mirror_on;   // vk_memory.c: pools used as buffers get a device-local mirror (discrete GPU, or XCX_MEMORY=mirror|verify)
 extern const int rt_game_version;
 extern const char rt_game_name[];   // the game version shown, "2.0.0" (tools/build_game.py)
 extern const char rt_port_version[];
@@ -1420,6 +1421,9 @@ static void tab_advanced(float scale) {
     opt_toggle("XCX_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
     if (cfg_bool("XCX_REPLAY_ASYNC")) {   // a sub-row: the snapshot exists only with the replay on its own thread
         opt_indent_next();
+        // It copies mirrored pools (vk_memory.c mirror_mode). Whether pools are mirrored is this start's answer, as GPU
+        // memory mode applies after a restart too.
+        if (!vk_mirror_on) opt_disable_next(UI_MENU_MIRROR_COW_NO_MIRROR);
         opt_toggle("XCX_MIRROR_COW", UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC);
     }
     opt_toggle("XCX_FREE_CORES", UI_MENU_FREE_CORES, UI_MENU_FREE_CORES_DESC);
