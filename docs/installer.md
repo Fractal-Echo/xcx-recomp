@@ -153,8 +153,7 @@ Setup's look (`installer/theme.py`) takes the colours of the F1 menu (`runtime/u
    `tools/extract.py`), the keys are new enough for the update, enough space is free on the target disk (about 36 GiB at the peak of a
    first install, 20 GiB after it), the CPU has at least x86-64-v2 (SSE4.2, POPCNT), a Vulkan 1.3 GPU exists. Each
    failure is one clear message. Without AVX2 (x86-64-v3) there is a warning instead: the game is then built for
-   x86-64-v2 and runs slower. That build still needs AVX, which the check does not test: `kern_ap_stub`
-   (`runtime/kernel.c`) saves the AVX registers when `async_preempt` is 1, the default.
+   x86-64-v2 and runs slower.
 2. **Extract** ExeFS and RomFS into the install folder and verify the hashes.
 3. **Lift** the ExeFS to C (`recomp/gen.py`, `recomp/patches-v121.txt` or `patches-v143.txt`) into a temp folder next
    to the installer.

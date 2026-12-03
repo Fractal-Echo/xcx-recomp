@@ -60,6 +60,17 @@ jobs:
             test "${PIPESTATUS[0]}" -eq 0
             if grep -E "\.\.\. skipped|skipped=" test.log; then echo "::error::$t skipped tests"; exit 1; fi
           done
+      # kern_ap_stub (runtime/kernel.c): its Windows and Linux versions are separate assembly, so both systems run it. No
+      # game files; a skip fails, as above.
+      - name: Preemption stub test
+        shell: bash
+        env:
+          XCX_CLANG: ${{ matrix.clang }}
+          XCX_REQUIRE_CLANG: "1"
+        run: |
+          python tests/ap_stub_test.py -v 2>&1 | tee test.log
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -F "skipped=" test.log; then echo "::error::ap_stub_test.py skipped tests"; exit 1; fi
       # deps/libarchive against libarchive's own release archive, file by file
       - name: libarchive pins
         if: runner.os == 'Linux'
