@@ -54,14 +54,13 @@
       "--base", "{input:base}",
       "--update={input:update}",
       "--dlc={input:dlc}",
-      "--keys", "{input:keys}",
+      "--keys={input:keys}",
       "--dlss-file={input:dlss}",
       "--lang", "auto",
       "--dest", "{install}/game",
       "--progress-lines"
     ],
-    "label": "Building the game from your files",
-    "timeout": 7200
+    "label": "Building the game from your files"
   },
   "start": {
     "program": ["game/xcx.exe", "game/xcx"]
