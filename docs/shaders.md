@@ -24,10 +24,12 @@ small programs embedded in the game's executable are not in the archive: they ar
 
 `xcx.exe --prepare-shaders` translates the seed and builds each variant into the GPU driver's cache, printing its
 progress once a second (`prepare-shaders: progress <done> of <total>`), and writes `shader-prepared.bin` (what was
-prepared) and `shader-prepared.id` (the translator identity and graphics card it was prepared for). `--warm-shaders`
-rebuilds the driver's cache from that list, and refuses a list made for another card or translator (exit 2). A seed
-that differs from the one already there removes `shader-prepared.bin` and `.id`, so with `--no-run` the game prepares
-the new seed at its next start; writing the same seed again keeps them.
+prepared) and `shader-prepared.id` (the translator identity and graphics card it was prepared for). Without graphics
+pipeline libraries (`gpl = 0`, or a driver where they are off) it translates everything but builds only the compute
+shaders, and says so; so does `--warm-shaders`, which rebuilds the driver's cache from that list, and refuses a list
+made for another card or translator (exit 2). A seed that differs from the one already there removes
+`shader-prepared.bin` and `.id`, so with `--no-run` the game prepares the new seed at its next start; writing the same
+seed again keeps them.
 
 The shader cache is the folder `shader_cache` names in `xcx.ini` (or `XCX_SHADER_CACHE`; a relative path is taken
 from the folder of `xcx.exe`), else `shader-cache` beside `xcx.exe`.
