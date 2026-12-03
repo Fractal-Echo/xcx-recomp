@@ -307,6 +307,13 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                  "and things, and keep the night sky as it is. Both fade in at dusk and out at dawn with "
                                  "the light. Takes effect at once.",
     [UI_MENU_DARK_NIGHTS_DARKER] = "Darker", [UI_MENU_DARK_NIGHTS_DARKEST] = "Darkest",
+    [UI_MENU_BATTLE_GROUP] = "Battle",
+    [UI_MENU_BATTLE_RESULTS] = "Battle results",
+    [UI_MENU_BATTLE_RESULTS_DESC] = "What a fight's end shows, and when. Streamlined shows the EXP you earned for a second, "
+                                    "then the Battle Spoils window, then the Rank Up, Art and Skill notices once you close "
+                                    "it. Original is the game's own: the window covers the EXP, or waits for every notice "
+                                    "to finish. Takes effect at once.",
+    [UI_MENU_BATTLE_RESULTS_STREAMLINED] = "Streamlined",
 
     [UI_MENU_VOLUME] = "Volume", [UI_MENU_VOLUME_DESC] = "Master volume of the game.",
 
@@ -821,6 +828,12 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                  "людях и предметах, а ночное небо оставляют как есть. Темнота плавно приходит на закате "
                                  "и уходит на рассвете. Действует сразу.",
     [UI_MENU_DARK_NIGHTS_DARKER] = "Темнее", [UI_MENU_DARK_NIGHTS_DARKEST] = "Темнее всего",
+    [UI_MENU_BATTLE_GROUP] = "Бой",
+    [UI_MENU_BATTLE_RESULTS] = "Итоги боя",
+    [UI_MENU_BATTLE_RESULTS_DESC] = "Что и когда показывается после боя. «По порядку»: секунду виден полученный опыт, затем "
+                                    "окно с добычей, а после его закрытия — сообщения о ранге, приёмах и навыках. «Как в "
+                                    "игре»: окно перекрывает опыт или ждёт конца всех сообщений. Действует сразу.",
+    [UI_MENU_BATTLE_RESULTS_STREAMLINED] = "По порядку",
 
     [UI_MENU_VOLUME] = "Громкость", [UI_MENU_VOLUME_DESC] = "Общая громкость игры.",
 

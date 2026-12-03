@@ -51,6 +51,8 @@ Game settings explained: [World detail](docs/world-detail.md) (grass, object det
 
 Game settings explained: [Day and night](docs/day-and-night.md) (day length, dawn and dusk, night darkness), [Effects](docs/effects.md) (ambient occlusion, bloom, camera rain droplets, depth of field).
 
+Game settings explained: [Battle results](docs/battle-results.md) (the EXP, the Battle Spoils window and the notices at the end of a fight).
+
 ## Credits
 
 XCX Recomp builds on the projects below. What was taken from each, with its license, is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
