@@ -435,6 +435,20 @@ class RecentTest(unittest.TestCase):
                     else Path('/home/p/.config/xcx-recomp/setup.json'))
             self.assertEqual(recent.path(), want)
 
+    def test_recomplauncher_keeps_it_in_the_data_folder(self):
+        import os
+        from unittest import mock
+        from installer import recent
+        data = self.tmp / 'recompdata'
+        with mock.patch.dict(os.environ, {'RECOMPLAUNCHER': '1', 'RECOMPLAUNCHER_DATA': str(data)}):
+            self.assertEqual(recent.path(), data / 'setup.json')
+            self.installed()
+            recent.save(str(self.dest), self.src)
+            self.assertEqual(recent.load(), {'dest': str(self.dest), **self.src})
+        self.assertFalse(self.file.exists())   # not even XCX_SETUP_RECENT's file is written under the launcher
+        with mock.patch.dict(os.environ, {'RECOMPLAUNCHER': '', 'RECOMPLAUNCHER_DATA': str(data)}):
+            self.assertEqual(recent.path(), self.file)   # outside the launcher nothing changes
+
     def test_nothing_recorded(self):
         from installer import recent
         self.assertEqual(recent.load(), {})
