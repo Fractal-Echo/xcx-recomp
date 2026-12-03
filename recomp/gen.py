@@ -34,7 +34,6 @@ import os
 # (#197). Spawned workers inherit the setting.
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
-import mod_menu  # noqa: E402
 import argparse  # noqa: E402
 import ctypes  # noqa: E402
 import hashlib  # noqa: E402
@@ -53,6 +52,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'recomp'))
 
 import flags  # noqa: E402
+import mod_menu  # noqa: E402
 import appendage  # noqa: E402
 import dev_warp  # noqa: E402
 import load_menu  # noqa: E402
