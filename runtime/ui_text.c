@@ -1421,6 +1421,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_REPLAY_ASYNC] = "GPU 帧准备独立线程",
     [UI_MENU_REPLAY_ASYNC_DESC] = "由独立线程而非游戏线程为 GPU 准备帧。最多增加一帧延迟。",
     [UI_MENU_MIRROR_COW] = "提交时快照 GPU 数据",
+    [UI_MENU_MIRROR_COW_NO_MIRROR] = "未启用镜像：集成显卡，或 GPU 内存模式为 Import。",
     [UI_MENU_MIRROR_COW_DESC] = "配合独立线程帧准备：按游戏提交时的状态保留每帧的顶点与存储数据，避免人群密集时转动镜头之初模型被拉成尖刺。每帧约 1 ms 开销。",
     [UI_MENU_FREE_CORES] = "虚拟核心闸门",
     [UI_MENU_FREE_CORES_DESC] = "每个虚拟核心只允许一个线程运行，与主机一致。",
