@@ -75,6 +75,21 @@ Every guest thread is a host thread. XCX assumes Horizon's scheduler: three appl
   nxnative search) send their back-edges through `rt_spin_gate`, which pauses the core once per pass and hands it to a
   waiter after 50 us of polling (`XCX_SPIN`, `XCX_SPIN_HANDOFF_US`).
 - `XCX_FREE_CORES=1` turns the gate off, for experiments.
+- The render job's command lists (`recomp/render_lists.py`, `runtime/render_lists.c`, 2.0.0 only). The game's render
+  job runs on a worker thread and records render state into command lists, in two slots that the render thread flips
+  once a frame before it replays the other slot. The game skips its wait for the job before a flip until the worker
+  has started its first job, so in the first seconds a flip can land inside the job. Between a list's open and close
+  the list then gets a size but no start, and its replay reads address 0 (a crash in `main+0x2a2c60`, more often on a
+  busy PC); between two lists, a list can replay under another list's id for a frame. Entry hooks on the job and the
+  flip keep the game's own rule from the first frame on: the flip waits while the job runs, the job waits while a flip
+  runs; a waiting thread gives its core up. The cost is a few atomic operations per job and per flip, once a frame
+  each; a flip waits only in the first seconds, for up to tens of milliseconds. A flip that has waited 2 s goes ahead
+  and turns the waits off for the rest of the run (logged), so a job that waits for the render thread costs one stall,
+  not a hang. The log counts the waits once, about a minute in. Test keys (environment only; either turns the test
+  hooks on, [testing.md](testing.md)): `XCX_RENDER_LIST_WATCH=1` makes the flip not wait and logs the first eight flips
+  that meet a running job; `XCX_RENDER_LIST_DELAY_MS=<ms>` (at most 1500) makes the first five list closes on another
+  thread than the render thread, once it has flipped, wait that long first. With either key the log names lists that
+  close in another slot than they opened in; together they bring the crash out in some boots.
 
 ### 4. Graphics
 
