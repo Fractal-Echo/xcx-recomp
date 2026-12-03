@@ -67,7 +67,6 @@ int rt_objlod_status(float *now_m, float *max_m, float *busy_ms, float *budget_m
 int rt_crowd_available(void);
 int rt_effects_available(void);   // vk_exec_draw.c: the Effects rows apply on this build
 }
-extern "C" const char *menu_lang(void);   // ui_text.c: the language menu_text uses now
 
 // Roboto Medium (Apache-2.0, ui/fonts/LICENSE-Roboto.txt) with Latin and Cyrillic glyphs.
 #pragma clang diagnostic push

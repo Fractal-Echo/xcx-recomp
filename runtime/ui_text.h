@@ -254,3 +254,5 @@ const char *ui_text_lang(const char *switch_code);
 // Menu text: ui_text_in(menu language, id). The menu language is XCX_MENU_LANG ("en" / "ru" / "zh-Hans"); unset,
 // the system UI language: Russian for "ru", Simplified Chinese for "zh", else English. Follows a live change.
 const char *menu_text(UiTextId id);
+// menu language in effect, for the probe.
+const char *menu_lang(void);
