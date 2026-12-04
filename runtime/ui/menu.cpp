@@ -58,6 +58,7 @@ double frame_step_limit_hz(void);
 const char *vk_dlss_mode(void);   // vk_dlss.c: "DLAA", "Quality", ... as DLSS last ran; NULL while off
 int vk_dlss_wanted(void);
 int rt_day_length_state(void);
+int rt_battle_music_available(void);
 extern int vk_mirror_on;   // vk_memory.c: pools used as buffers get a device-local mirror (discrete GPU, or XCX_MEMORY=mirror|verify)
 extern const int rt_game_version;
 extern const char rt_game_name[];   // the game version shown, "2.0.0" (tools/build_game.py)
@@ -921,12 +922,16 @@ static void tab_game(float scale) {
     opt_end();
 }
 
-// Sound: the volume and the voices' language.
+// Sound: the volume, the voices' language and when a fight changes the music.
 static void tab_sound(float scale) {
     opt_begin("##sound", scale);
     opt_slider("XCX_VOLUME", UI_MENU_VOLUME, 0, 100, UI_MENU_VOLUME_DESC, 5, "%.0f %%");
     static const UiTextId voice[] = {UI_MENU_GAME_LANG_AUTO, UI_MENU_VOICE_JA, UI_MENU_VOICE_EN};
     opt_choice("XCX_VOICE_LANG", UI_MENU_VOICE_LANG, voice, 3, UI_MENU_VOICE_LANG_DESC);
+    if (!rt_battle_music_available()) opt_disable_next(UI_MENU_NEEDS_GAME_200);
+    static const char *const bm_values[] = {"original", "big_fights"};
+    const char *bm_names[] = {menu_text(UI_MENU_DAY_ORIGINAL), menu_text(UI_MENU_BATTLE_MUSIC_BIG)};
+    opt_choice_list("XCX_BATTLE_MUSIC", UI_MENU_BATTLE_MUSIC, bm_values, bm_names, 2, UI_MENU_BATTLE_MUSIC_DESC);
     opt_end();
 }
 

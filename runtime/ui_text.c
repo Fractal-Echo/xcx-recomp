@@ -285,6 +285,11 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                                 "English otherwise. A change takes effect when the game next applies its options, "
                                 "as on loading a save.",
     [UI_MENU_VOICE_JA] = "Japanese", [UI_MENU_VOICE_EN] = "English",
+    [UI_MENU_BATTLE_MUSIC] = "Battle music",
+    [UI_MENU_BATTLE_MUSIC_DESC] = "When a fight changes the music. Big fights only keeps the field's music playing through "
+                                  "ordinary fights; Tyrants, bosses and other special fights keep their own. Takes effect with the "
+                                  "next fight.",
+    [UI_MENU_BATTLE_MUSIC_BIG] = "Big fights only",
     [UI_MENU_OPERATION_MODE] = "Console mode",
     [UI_MENU_OPERATION_MODE_DESC] = "Whether the game thinks it runs docked or handheld.",
     [UI_MENU_MODE_DOCKED] = "Docked", [UI_MENU_MODE_HANDHELD] = "Handheld",
@@ -804,6 +809,10 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                                 "«Автоматически»: японская при японском или китайском тексте, иначе английская. "
                                 "Действует, когда игра снова применит настройки (при загрузке сохранения).",
     [UI_MENU_VOICE_JA] = "Японский", [UI_MENU_VOICE_EN] = "Английский",
+    [UI_MENU_BATTLE_MUSIC] = "Музыка боя",
+    [UI_MENU_BATTLE_MUSIC_DESC] = "Когда бой меняет музыку. «Только крупные бои»: в обычных боях продолжает играть музыка "
+                                  "местности, у тиранов, боссов и в особых боях остаётся своя. Действует со следующего боя.",
+    [UI_MENU_BATTLE_MUSIC_BIG] = "Только крупные бои",
     [UI_MENU_OPERATION_MODE] = "Режим консоли",
     [UI_MENU_OPERATION_MODE_DESC] = "Игра считает, что консоль в док-станции или в портативном режиме.",
     [UI_MENU_MODE_DOCKED] = "В док-станции", [UI_MENU_MODE_HANDHELD] = "Портативный",
@@ -1240,6 +1249,9 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_MENU_VOICE_LANG_DESC] = "日文或英文语音，口型与之匹配，不受文本语言影响。自动：交由游戏决定，日文或中文文本用日文语音，其余用英文语音。更改会在游戏下次应用设置时生效，例如读取存档时。",
     [UI_MENU_VOICE_JA] = "日文",
     [UI_MENU_VOICE_EN] = "英文",
+    [UI_MENU_BATTLE_MUSIC] = "战斗音乐",
+    [UI_MENU_BATTLE_MUSIC_DESC] = "战斗何时切换音乐。仅限大型战斗：普通战斗中继续播放场景音乐；暴君、首领和其他特殊战斗仍使用各自的音乐。从下一场战斗起生效。",
+    [UI_MENU_BATTLE_MUSIC_BIG] = "仅限大型战斗",
     [UI_MENU_OPERATION_MODE] = "主机模式",
     [UI_MENU_OPERATION_MODE_DESC] = "游戏按底座模式还是掌机模式运行。",
     [UI_MENU_MODE_DOCKED] = "底座模式",
