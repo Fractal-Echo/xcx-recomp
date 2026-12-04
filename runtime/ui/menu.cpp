@@ -1240,7 +1240,10 @@ static void tab_cheats(float scale) {
             len += snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_BUTTONS), (unsigned)c.buttons);
         UiTextId note = cheat_note(c);
         if (note != UI_TEXT_COUNT && len > 0 && len < (int)sizeof desc)
-            snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
+            len += snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
+        char clash[512];   // the cheats it is one choice with: switching it on switches them off (cheats_set)
+        if (runs && cheats_clash_names(i, clash, sizeof clash) && len > 0 && len < (int)sizeof desc)
+            snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_CLASH_NOTE), clash);
         if (c.state == CHEAT_WRITES_CODE || c.state == CHEAT_UNSUPPORTED) opt_disable_next(UI_CHEATS_NOTE_CODE);
         else if (c.state == CHEAT_NOT_BUILT) opt_disable_next(UI_CHEATS_NOTE_SETUP);
         else if (c.state == CHEAT_MALFORMED) opt_disable_next(UI_CHEATS_NOTE_BAD);

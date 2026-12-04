@@ -74,6 +74,53 @@ class CheatsState(unittest.TestCase):
     def test_bom_with_crlf_and_comments(self):
         self.assertEqual(self.lines(BOM + b'# kept by hand\r\nBuilt-in\tA\r\nmod\tB\r\n'), ['Built-in|A', 'mod|B'])
 
+    def clash(self, enabled, *steps):
+        """The "on" and "clashes" lines of the check's clash mode, then the cheats-enabled.txt it left."""
+        with tempfile.TemporaryDirectory() as mods:
+            (Path(mods) / 'cheats-enabled.txt').write_bytes(enabled)
+            r = subprocess.run([str(self.exe), mods, 'clash', *steps], capture_output=True, text=True, timeout=60)
+            left = (Path(mods) / 'cheats-enabled.txt').read_text(encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        out = [line for line in r.stdout.splitlines() if line.startswith(('on', 'clashes '))]
+        return out, sorted(line for line in left.splitlines() if line and not line.startswith('#'))
+
+    def test_clash_at_load_keeps_what_runs_today(self):
+        # Damage Dealt x4 (A) and One-Hit Kill (B) both in the list: A comes first in the patch file and runs today, so
+        # it stays whatever the lines' order; the file follows
+        out, left = self.clash(b'test\tB\ntest\tD\ntest\tA\n')
+        self.assertEqual(out, ['on A D'])
+        self.assertEqual(left, ['test\tA', 'test\tD'])
+        out, left = self.clash(b'test\tA\ntest\tB\n')
+        self.assertEqual(out, ['on A'])
+        self.assertEqual(left, ['test\tA'])
+
+    def test_clash_at_load_three_that_clash_with_each_other(self):
+        # Damage Dealt x4, x16 and One-Hit Kill, listed in any order: the first of the patch file stays
+        out, left = self.clash(b'test\tC\ntest\tB\ntest\tA\ntest\tD\n')
+        self.assertEqual(out, ['on A D'])
+        self.assertEqual(left, ['test\tA', 'test\tD'])
+        out, left = self.clash(b'test\tC\ntest\tB\n')
+        self.assertEqual(out, ['on B'])
+        self.assertEqual(left, ['test\tB'])
+
+    def test_clash_at_load_a_chain(self):
+        # E clashes with A only: with A off, B and E stay on together; with A on, it wins over both
+        out, left = self.clash(b'test\tE\ntest\tB\n')
+        self.assertEqual(out, ['on B E'])
+        self.assertEqual(left, ['test\tB', 'test\tE'])
+        out, left = self.clash(b'test\tE\ntest\tA\ntest\tB\n')
+        self.assertEqual(out, ['on A'])
+        self.assertEqual(left, ['test\tA'])
+
+    def test_clash_switching_one_on_switches_the_others_off(self):
+        out, left = self.clash(b'test\tD\n', '+A', '+B', '+E', '+A', '-A', '+C')
+        self.assertEqual(out, ['on D', 'on A D', 'on B D', 'on B D E', 'on A D', 'on D', 'on C D'])
+        self.assertEqual(left, ['test\tC', 'test\tD'])
+
+    def test_clash_names(self):
+        out, _ = self.clash(b'', '?A', '?B', '?D', '?E')
+        self.assertEqual(out, ['on', 'clashes 3 B, C, E', 'clashes 2 A, C', 'clashes 0 ', 'clashes 1 A'])
+
     def test_a_repeated_cheat_counts_once(self):
         # what a build that missed the line behind the BOM left after the cheat was switched on again in the menu
         self.assertEqual(self.lines(BOM + b'Built-in\tA\nmod\tB\nBuilt-in\tA\n'), ['Built-in|A', 'mod|B'])

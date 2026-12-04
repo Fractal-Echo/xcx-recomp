@@ -3,6 +3,7 @@
 // of cheat_vm.c; cheats that change code were built into the game by the setup (tools/cheats.py) as patch sets, which
 // switching them on or off flips (runtime/cheats.c).
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include "cheat_vm.h"
 
@@ -30,7 +31,10 @@ int cheats_wait_for(uint64_t buttons);
 // For the menu, from its thread. The rows stay valid until cheats_reload.
 int cheats_count(void);
 CheatRow cheats_row(int i);
-void cheats_set(int i, int on);   // kept in cheats-enabled.txt of the mods folder
+void cheats_set(int i, int on);   // kept in cheats-enabled.txt of the mods folder; on switches off its clashes
+// The cheats that change the same code as row i, so that only one of them can be on (tools/cheats.py clashes), as
+// "name, name" ("mod: name" for another source's) in out. Returns how many.
+int cheats_clash_names(int i, char *out, size_t cap);
 void cheats_reload(void);         // reads the cheat files again
 const char *cheats_build_id(void);   // 16 hex digits, "" when main was not read
 int cheats_other_builds(void);       // mod folders whose cheat files are all for another build

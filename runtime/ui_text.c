@@ -118,6 +118,8 @@ static const char *const text_en[UI_TEXT_COUNT] = {
     [UI_CHEATS_LIST_BUILTIN] = "Built-in cheats (%d)", [UI_CHEATS_LIST_FILES] = "Cheat files (%d)",
     [UI_CHEATS_CHEST_NOTE] = "\n\nA chest that holds a key item (a door key a mission needs, say) keeps the color "
                              "the game rolled for it, so key items still drop.",
+    [UI_CHEATS_CLASH_NOTE] = "\n\nOnly one of this cheat and %s can be on: they change the same game code, so the others "
+                             "would do nothing. Switching this one on switches them off.",
     [UI_SWKBD_GRID_HINT] = "Controller: %s selects a key, %s confirms, %s cancels. D-pad or left stick moves. %s: Backspace. %s: Delete. Hold %s: Shift. %s: Caps Lock. %s / %s: text cursor.",
     [UI_SWKBD_SHIFT] = "Caps Lock", [UI_SWKBD_MOMENTARY_SHIFT] = "Shift",
     [UI_SWKBD_PALETTE] = "Controller keyboard: Latin letters, digits and space. You can also type with your keyboard.",
@@ -643,6 +645,8 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_CHEATS_LIST_BUILTIN] = "Встроенные читы (%d)", [UI_CHEATS_LIST_FILES] = "Файлы читов (%d)",
     [UI_CHEATS_CHEST_NOTE] = "\n\nСундук с ключевым предметом (например, ключом от двери для миссии) сохраняет "
                              "цвет, который выпал в игре, поэтому ключевые предметы по-прежнему выпадают.",
+    [UI_CHEATS_CLASH_NOTE] = "\n\nВключён может быть только один из этого чита и %s: они меняют один и тот же код "
+                             "игры, и остальные ничего бы не делали. Включение этого чита выключает их.",
     [UI_SWKBD_GRID_HINT] = "Контроллер: %s — выбрать клавишу, %s — подтвердить, %s — отменить. Крестовина или левый стик — перемещение. %s — назад удалить. %s — удалить вперёд. Удерживать %s — Shift. %s — Caps Lock. %s / %s — курсор.",
     [UI_SWKBD_SHIFT] = "Caps Lock", [UI_SWKBD_MOMENTARY_SHIFT] = "Shift",
     [UI_SWKBD_PALETTE] = "Клавиатура контроллера: латинские буквы, цифры и пробел. Можно вводить текст и с обычной клавиатуры.",
@@ -1660,6 +1664,7 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_CHEATS_LIST_BUILTIN] = "内置金手指（%d）",
     [UI_CHEATS_LIST_FILES] = "金手指文件（%d）",
     [UI_CHEATS_CHEST_NOTE] = "\n\n装有任务关键物品的宝箱（例如任务需要的门钥匙）会保留游戏为它生成的颜色，因此关键物品仍会掉落。",
+    [UI_CHEATS_CLASH_NOTE] = "\n\n此作弊与%s只能开启其中一个：它们修改同一段游戏代码，其余的不会生效。开启此项会将它们关闭。",
 };
 SWKBD_ONLY(text_zh_hant, "文字輸入", "請輸入名字", "Cross", "確定", "取消", "手把：A 確定，B 取消");
 SWKBD_ONLY(text_ko, "문자 입력", "이름을 입력하세요", "Cross", "확인", "취소", "컨트롤러: A 확인, B 취소");

@@ -92,8 +92,15 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
   changes with too many states.
 - Two cheats of one file that change the same instruction, each with its own words (Infinite HP and Infinite TP both
   branch into one code cave and fill in their own store there), get a combination set too: while both are on, it runs
-  the cave with both changes. Cheats whose changes disagree on a word (Damage Dealt x4 and x16) don't combine: the
-  first one in the file wins. Cheats of two different files never combine.
+  the cave with both changes. Cheats of two different files never combine.
+- Cheats that change the same instruction and can't act together are one choice in the menu: switching one on
+  switches the others off, and each one's description names them. That covers changes that disagree on a word
+  (Damage Dealt x4, Damage Dealt x16 and One-Hit Kill set one multiplier; the steps of EXP, Affinity, Enemy Stats,
+  the weather and the forced weapon types) and cheats of different files on the same instruction. Where
+  `cheats-enabled.txt` has more than one of them on (an older file, or one edited by hand), the one that already ran
+  stays on and the others are switched off, so the game acts as before: the earliest in the cheat files (the built-in
+  list first, then the mod folders by name). Of Damage Dealt x4, x16 and One-Hit Kill, Damage Dealt x4 stays. Button
+  cheats aren't counted: they act only while their buttons are held.
 - The setup lists what it built in `build-cache/cheats.status` next to `xcx.exe`.
 
 The 1.0.2 cheats work on 2.0.0: their addresses are the same. Rename the file to `EC4ED46BBC4A9EBB.txt`.
