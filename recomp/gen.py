@@ -34,7 +34,6 @@ import os
 # (#197). Spawned workers inherit the setting.
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
-import mod_menu  # noqa: E402
 import argparse  # noqa: E402
 import ctypes  # noqa: E402
 import hashlib  # noqa: E402
@@ -53,8 +52,10 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'recomp'))
 
 import flags  # noqa: E402
+import mod_menu  # noqa: E402
 import appendage  # noqa: E402
 import dev_warp  # noqa: E402
+import render_lists  # noqa: E402
 import load_menu  # noqa: E402
 import romfs_mods  # noqa: E402
 import mod_state  # noqa: E402
@@ -245,6 +246,7 @@ class Emitter:
         self.appendage = appendage.verified(mod)
         self.load_menu = load_menu.verified(mod)
         self.dev_warp = dev_warp.verified(mod)
+        self.render_lists = render_lists.verified(mod)
         self.romfs_mods = romfs_mods.verified(mod)
         self.mod_state = mod_state.verified(mod)
         self.starts = starts
@@ -468,6 +470,8 @@ class Emitter:
                 raise ValueError(f'Dev warp: hook site {entry:#x} is in a function with an unresolved jump')
             if self.mod_state and mod_state.entry(mod, entry):
                 raise ValueError(f'Mod state: hook site {entry:#x} is in a function with an unresolved jump')
+            if self.render_lists and render_lists.entry(mod, entry):
+                raise ValueError(f'Render lists: hook site {entry:#x} is in a function with an unresolved jump')
             fb = f'fb_{entry:x}'
             cases = ' '.join(f'case {hx(t)}: goto L_{t:x};' for t in range(entry, end, 4))
             redispatch = f'{MUSTTAIL} {fb}(c);'
@@ -484,6 +488,8 @@ class Emitter:
             if self.load_menu and (hook := load_menu.entry(mod, entry)):
                 out.append('    ' + hook)
             if self.dev_warp and (hook := dev_warp.entry(mod, entry)):
+                out.append('    ' + hook)
+            if self.render_lists and (hook := render_lists.entry(mod, entry)):
                 out.append('    ' + hook)
             if self.mod_state and (hook := mod_state.entry(mod, entry)):
                 out.append('    ' + hook)
@@ -952,6 +958,7 @@ def main():
     dev_warp.validate_patches(table)
     mod_state.validate_patches(table)
     romfs_mods.validate_patches(table)
+    render_lists.validate_patches(table)
     if args.mod_menu_hook:
         mod_menu.validate_patches(table)
     write_if_changed(args.out / 'patches.h', patches.header_text(table, GENERATED_MARKER))

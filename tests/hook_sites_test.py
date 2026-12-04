@@ -1,5 +1,5 @@
-"""The generator's hook modules (recomp/mod_state.py): every site a hook changes is checked, and a patch that would
-drop a hook is refused (recomp/hook_checks.py, tools/cheats.py).
+"""The generator's hook modules (recomp/mod_state.py, recomp/render_lists.py): every site a hook changes is checked, and
+a patch that would drop a hook is refused (recomp/hook_checks.py, tools/cheats.py).
 
 A hook module adds C at chosen addresses of one build. Its verified() compares an instruction word at each listed
 address with the build's, so a hook on a moved or different instruction stops the generation instead of running.
@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'recomp'))
 
 import hook_checks  # noqa: E402
+import render_lists  # noqa: E402
 import mod_state  # noqa: E402
 import romfs_mods  # noqa: E402
 
@@ -67,7 +68,7 @@ class HookSites(unittest.TestCase):
         self.assertTrue(hooks.verified(mod))
         hooked = set()
         for a in addresses(hooks):
-            if hooks.entry(mod, BASE + a) or hooks.after(mod, BASE + a):
+            if hooks.entry(mod, BASE + a) or (hasattr(hooks, 'after') and hooks.after(mod, BASE + a)):
                 hooked.add(a)
             if hasattr(hooks, 'call'):
                 w = hooks.WORDS.get(a)
@@ -149,6 +150,10 @@ class HookSites(unittest.TestCase):
             if 'def validate_patches(table)' in p.read_text(encoding='utf-8'):
                 self.assertIn(p.stem, known, 'recomp/hook_checks.py MODULES')
                 self.assertIn(f'{p.stem}.validate_patches(table)', gen, 'recomp/gen.py main')
+
+    def test_render_lists(self):
+        self.check(render_lists)
+        self.mismatch(render_lists)
 
 
 if __name__ == '__main__':

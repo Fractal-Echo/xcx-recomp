@@ -112,8 +112,9 @@
 # Chinese is zh-Hans or zh-Hant; the older zh-CN and zh-TW, in which the game cannot start either, play as those.
 # locale = en-US
 # lang = en-US
-# Language of the settings menu and the overlay: en or ru. Default: the Windows display language, English if it is
-# neither.
+# Language of the settings menu and the overlay: en, ru or zh-Hans. Automatic (the default) uses English, Russian or
+# Simplified Chinese when the Windows display language is one of those, and English otherwise. Simplified Chinese
+# needs a system font; without one the menu stays English.
 # menu_lang = en
 # Real minutes a game day lasts on the in-game clock (the F1 menu's Game tab, Day length). 24 (default) is the game's
 # own, a game minute each second; 12 runs the clock twice as fast, 48 half as fast, 0 stops it (a time change in the
@@ -258,7 +259,8 @@
 # game runs, and the threads for it (1 to 16; default: an eighth of the CPU threads, 1 to 4).
 # shader_prepare = 1
 # shader_prepare_threads = 2
-# Vulkan graphics pipeline library, 0 or 1. Default: on, except on AMD's driver for RDNA 1 and 2 (RX 5000 and 6000).
+# Vulkan graphics pipeline library, 0 or 1. Default: on where the driver supports it, except on AMD's Windows driver
+# for RX 6000 and older.
 # gpl = 1
 
 # Textures and memory.

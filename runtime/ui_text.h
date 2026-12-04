@@ -11,7 +11,7 @@ typedef enum {
     UI_SWKBD_CANCEL,
     UI_SWKBD_PAD_HINT,       // how a controller answers
 
-    // Menu: window, tabs, bottom row. UI_MENU_FIRST..UI_MENU_LAST_ID carry English and Russian texts.
+    // Menu: window, tabs, bottom row. UI_MENU_FIRST..UI_MENU_LAST_ID carry English, Russian and Simplified Chinese texts.
     UI_MENU_FIRST,
     UI_MENU_TITLE = UI_MENU_FIRST,
     UI_MENU_TAB_DISPLAY, UI_MENU_TAB_GRAPHICS, UI_MENU_TAB_GAME, UI_MENU_TAB_SOUND, UI_MENU_TAB_CONTROLS,
@@ -88,6 +88,8 @@ typedef enum {
     UI_MENU_RUMBLE_CURVE, UI_MENU_RUMBLE_CURVE_DESC,
     UI_MENU_RUMBLE_TRIGGERS, UI_MENU_RUMBLE_TRIGGERS_DESC,
     UI_MENU_GLYPH_STYLE, UI_MENU_GLYPH_STYLE_DESC, UI_MENU_GLYPH_UNSUPPORTED, UI_MENU_GLYPH_APPEARANCE, UI_MENU_GLYPH_APPEARANCE_DESC,
+    UI_MENU_GLYPH_AUTOMATIC, UI_MENU_GLYPH_STEAM, UI_MENU_GLYPH_KEYBOARD,   // Controls: the button icon type list
+    UI_MENU_GLYPH_COLORED, UI_MENU_GLYPH_STANDARD,                           // Controls: the button appearance list
     UI_MENU_PAD_LAYOUT, UI_MENU_PAD_LAYOUT_DESC, UI_MENU_PAD_LAYOUT_AUTO, UI_MENU_PAD_LAYOUT_NINTENDO,
     UI_MENU_PAD_LAYOUT_XBOX,
     UI_MENU_PAD_LAYOUT_IN_USE,   // "in use: %s": the button Automatic picked for the connected pad
@@ -144,7 +146,7 @@ typedef enum {
     UI_MENU_ASYNC_PREEMPT, UI_MENU_ASYNC_PREEMPT_DESC, UI_MENU_PREEMPT_OFF, UI_MENU_PREEMPT_ON,
     UI_MENU_PREEMPT_INHERIT,
     UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC,
-    UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC,
+    UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC, UI_MENU_MIRROR_COW_NO_MIRROR,
     UI_MENU_FREE_CORES, UI_MENU_FREE_CORES_DESC,
     UI_MENU_TIMER_1MS, UI_MENU_TIMER_1MS_DESC, UI_MENU_FAST_CORES, UI_MENU_FAST_CORES_DESC,
     UI_MENU_PIPE_WAIT, UI_MENU_PIPE_WAIT_DESC, UI_MENU_PIPE_WAIT_DEFAULT, UI_MENU_PIPE_WAIT_DRAW,
@@ -249,6 +251,8 @@ int ui_text_defined(const char *lang, UiTextId id);
 // The catalog language for a Switch language code ("en-GB" -> "en", "zh-CN" -> "zh-Hans", ...).
 const char *ui_text_lang(const char *switch_code);
 
-// Menu text: ui_text_in(menu language, id). The menu language is XCX_MENU_LANG ("en" / "ru"); unset, Russian when the
-// system UI language is Russian, else English. Follows a live change of the setting.
+// Menu text: ui_text_in(menu language, id). The menu language is XCX_MENU_LANG ("en" / "ru" / "zh-Hans"); unset,
+// the system UI language: Russian for "ru", Simplified Chinese for "zh", else English. Follows a live change.
 const char *menu_text(UiTextId id);
+// menu language in effect, for the probe.
+const char *menu_lang(void);

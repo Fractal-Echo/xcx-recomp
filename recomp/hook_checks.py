@@ -10,14 +10,19 @@ import dev_warp
 import load_menu
 import mod_menu
 import mod_state
+import render_lists
 import romfs_mods
 
-MODULES = (load_menu, dev_warp, mod_menu, mod_state, romfs_mods)
+MODULES = (load_menu, dev_warp, mod_menu, mod_state, render_lists, romfs_mods)
 BUILD = mod_state.BUILD   # the one build the hooks are for
 
 
 def refusal(offsets):
-    """Why gen.py would refuse patches at these offsets of the 2.0.0 main, or None."""
+    """Why gen.py would refuse patches at these offsets of the 2.0.0 main, or None.
+
+    mod_menu is asked always, although gen.py asks it only with --mod-menu-hook: Setup passes that flag for every
+    2.0.0 build (installer/steps.py, tools/dev_build.py).
+    """
     table = SimpleNamespace(sites={'main': dict.fromkeys(offsets)})
     for hooks in MODULES:
         try:
