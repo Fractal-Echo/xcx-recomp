@@ -1284,6 +1284,11 @@ void plat_fail_fast(void) {
     __builtin_unreachable();
 }
 
+void plat_kill_self(void) {
+    TerminateProcess(GetCurrentProcess(), 1);
+    __builtin_unreachable();
+}
+
 // ---- the Application event log (plat_crash_records), through wevtapi.dll loaded on first use (no link dependency).
 // Events 1000 and 1002 name the process (exe name and id); 1001 is kept when its report id is a matched 1000's or
 // 1002's. Windows Error Reporting writes them a few seconds after the end, so a start right after it may find none yet:

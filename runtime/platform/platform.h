@@ -280,6 +280,9 @@ uint32_t plat_process_id(void);
 // Ends the process at once the way the OS ends a corrupted one (Windows: __fastfail, which no exception handler sees;
 // Linux: SIGKILL), for the crash test of a run that ends without a report.
 _Noreturn void plat_fail_fast(void);
+// Ends the process at once the way another program ending it would (Windows: TerminateProcess, which leaves no record
+// in the event log; Linux: SIGKILL), for the crash test of a run ended on purpose.
+_Noreturn void plat_kill_self(void);
 // The OS's own records of how process pid (this executable) ended, written between from and to (POSIX seconds): one
 // call of line(text, ctx) per record, text without paths. Windows: the Application event log's Application Error
 // (1000), Windows Error Reporting (1001) and Application Hang (1002) entries. Returns the records found; -1 when the

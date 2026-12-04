@@ -1608,6 +1608,8 @@ void plat_fail_fast(void) {
     _exit(137);
 }
 
+void plat_kill_self(void) { plat_fail_fast(); }
+
 // Linux keeps no record of how a process ended that a game can read without privileges (systemd-coredump's journal
 // needs the journal group, and a SIGKILL leaves nothing): the report says so.
 int plat_crash_records(uint32_t pid, int64_t from, int64_t to, void (*line)(const char *text, void *ctx), void *ctx) {
