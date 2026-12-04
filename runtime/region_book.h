@@ -34,8 +34,9 @@ static inline int book_label_region(uint64_t label) {
     return label >= BOOK_LABEL_BASE && label < BOOK_LABEL_BASE + 256 ? (int)(label - BOOK_LABEL_BASE) : -1;
 }
 
-// A zone a BTL_EnBookZone row can give a checkbox of its own: not one of the five continents (2, 4, 5, 6, 7), which
-// have theirs, and not 20, the game's own "Other" group (story enemies share it), and an id a region can have.
+// A zone a BTL_EnBookZone row can give a checkbox of its own: not 0 (most likely "no zone"), not one of the five
+// continents (2, 4, 5, 6, 7), which have theirs, not 20, the game's own "Other" group (story enemies share it), and an
+// id a region can have. runtime/regions.c book_setup also asks that it be a mod region (one with hexagons).
 static inline int book_zone_ok(uint32_t zone) {
     return zone > 0 && zone < 256 && zone != 2 && zone != 4 && zone != 5 && zone != 6 && zone != 7 && zone != 20;
 }

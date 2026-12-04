@@ -90,11 +90,12 @@ region every hook returns what the game had.
   regions exist the panel is allocated bigger and the lists' widget arrays move past its end, so the layout's extra
   rows get widgets.
 - The Enemy Index filter is built from a list of records in the game's data (a code, a kind and a label each). When
-  the filter first opens, every `BTL_EnBookZone` row whose `ZoneID` is neither a continent nor 20 adds a checkbox
-  record before "Other" in a copy of that list, with a code of its own. The filter's matcher sends codes it doesn't
+  the filter first opens, every `BTL_EnBookZone` row whose `ZoneID` is a mod region (not 0, a continent or 20) adds a
+  checkbox record before "Other" in a copy of that list, with a code of its own. The filter's matcher sends codes it doesn't
   know to its default case, where the hook matches the new codes against the enemy's `ZoneID`; where it tests
   "Other", a zone with its own checkbox counts as a continent; and the label setter shows the region's name for the new
-  labels. Checks are remembered by position for the session, as the game does.
+  labels. The game keeps the checks by position, as it does for its own boxes; whether it writes them to the save has
+  not been traced.
 - The field-region test (`region > 24` means "no field") answers 0 for a far region; the discovery flag of a far
   region comes from its `flg`; a probe install also uncovers the hexagons its site names in `SEG_ProbeListZone<id>`.
 
@@ -123,6 +124,8 @@ region every hook returns what the game had.
   the Map tab has 16 rows (the game's 11 regions and Mira, so 4 mod regions), on the FrontierNav tab 16 (the game's 5,
   so 11 mod regions); Map Shortcuts 16 entries (the game's 8, so 8 mod regions). Mod regions go in id order; one past
   a cap, or past the rows its layout has, is left out of that panel, and the log says so once.
-- Region 20 gets no Enemy Index checkbox: the story and add-on bosses share it, so its enemies stay under "Other".
+- Regions 0 and 20 get no Enemy Index checkbox: 0 most likely means "no zone", and the story and add-on bosses share
+  20, so their enemies stay under "Other". Only a mod region gets one: a `BTL_EnBookZone` row for a zone without
+  hexagons changes nothing.
 - A region whose hexagons the game can't find (no `SEG_TerminalZone<id>`) is not a mod region, even if other tables
   name it.

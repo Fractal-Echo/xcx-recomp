@@ -213,12 +213,11 @@ SLOT_WORDS = {0x3fe9d0: 0x5284a20a, 0x3ffb14: 0x5284a209, 0x563490: 0x5284a20a,
 # default case (BOOK_MATCH: mov w8, #0xffff), where a mod region's code is matched; at BOOK_ZONE (and w8, w0, #0xff:
 # the enemy's ZoneID, read for codes 0x74..0x79) a zone with its own checkbox stops counting as Other (0x79). The
 # checkbox's label is set by the BL at BOOK_LABEL (main+0x55f4b8: x0 = layout, x1 = node name, x2 = {message table,
-# id}); for a mod region's id the region's name is set instead.
+# id}; its word in BOOK_WORDS pins that target); for a mod region's id the region's name is set instead.
 BOOK_LIST = 0x5de45c
 BOOK_MATCH = 0x61a69c
 BOOK_ZONE = 0x61a340
 BOOK_LABEL = 0x5dcf04
-BOOK_SETTER = 0x55f4b8
 BOOK_WORDS = {BOOK_LIST: 0xf947ead6, BOOK_MATCH: 0x529fffe8, BOOK_ZONE: 0x12001c08, BOOK_LABEL: 0x97fe096d,
               0x61a344: 0x7101e75f}   # cmp w26, #0x79 right after the zone
 WORDS = {SITE: 0x94000393,  # bl +0xe4c
@@ -373,7 +372,6 @@ def call(mod, address, target):
     if address - mod.base in BP_FILL_CALLS:
         return f'{{ uint64_t panel_ = c->x[0]; f_{target:x}(c); region_bp_fill(c, panel_); }}'
     if address - mod.base == BOOK_LABEL:
-        assert target == mod.base + BOOK_SETTER
         return f'{{ if (!region_book_label(c)) f_{target:x}(c); }}'
     if address - mod.base == RW_ALLOC_CALL:
         return f'{{ f_{target:x}(c); region_rw_alloced(c); }}'
