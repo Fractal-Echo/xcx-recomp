@@ -39,7 +39,7 @@ def row_y(r, rows):
     return (rows - 2) * STEP + MIRA_GAP - STEP if r == rows else (r - 2) * STEP
 
 
-def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_rects=False):
+def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_rects=False, top_scale=True):
     """A layout: components top, mc_Top, mc_ListNN..01 (each optionally followed by a child component mc_Kid), the
     window rect in mc_Top, placement nodes for top (2 position + 2 scale keys), the window and each row. lines: a
     divider line above each row as Region Intel has them (rects rect_LineNN, the last one on a special node). cursor:
@@ -57,7 +57,7 @@ def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_re
 
     nodes = []
     pos = arr([0.2, 0.25, 0.21, 0.26]); scale = arr([1, 1, 0.85, 0.85]); rest = arr([0, 0])
-    nodes.append([10, 0, pos, scale, rest, 0, rest + 8, 0, 0, 0, 0, 0, 0, 0, 0, 0])            # 0: top
+    nodes.append([10, 0, pos, scale if top_scale else 0, rest, 0, rest + 8, 0, 0, 0, 0, 0, 0, 0, 0, 0])   # 0: top
     pos = arr([0, 0]); scale = arr([1, 1]); end = arr([0])
     nodes.append([1, 0, pos, scale, 0, 0, end, 0, 0, 0, 0, 0, 0, 0, 0, 0])                    # 1: the window
     for r in range(rows):                                                                    # 2..: mc_List01..
@@ -378,6 +378,29 @@ class RegionLayout(unittest.TestCase):
         self.assertEqual(res['after'], 3 + n)
         res2, _ = self.run_check(build(), 2, fit=2)   # a few rows: all of them, no scaling
         self.assertEqual((res2['added'], res2['fit']), (2, 1.0))
+
+    def test_a_panel_that_cant_be_scaled_keeps_to_full_size(self):
+        # no scale keys on the root node: rows stop where the panel still fits at full size, nothing is scaled
+        res, out = self.run_check(build(top_scale=False), 60, fit=2)
+        n = int(res['added'])
+        self.assertGreater(n, 0)
+        self.assertEqual(res['fit'], 1.0)
+        self.assertEqual(self.run_check(build(), n)[0]['fit'], 1.0)
+        self.assertLess(self.run_check(build(), n + 1)[0]['fit'], 1.0)
+
+    def test_damaged_layouts_are_refused_or_survived(self):
+        # cut short at every few bytes and with bytes overwritten: the check runs to its end every time (no crash, no
+        # hang), and a layout too short for its tables is left as it was
+        data = build(lines=True, kid=True)
+        for cut in range(0, len(data), max(1, len(data) // 41)):
+            res, out = self.run_check(data[:cut], 3, fit=2)
+            if res['added'] == 0:
+                self.assertEqual(out, data[:cut])
+        for at in range(64, len(data), max(1, len(data) // 29)):
+            for v in (0x00, 0xff):
+                bad = bytearray(data)
+                bad[at] = v
+                self.run_check(bytes(bad), 3, fit=2)
 
     def test_failed_row_leaves_the_file_as_it_was(self):
         # without a frame for `top` the move up fails after the window was already grown: the row is undone whole

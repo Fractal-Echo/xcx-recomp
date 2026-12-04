@@ -41,8 +41,8 @@ int region_layout_grow(uint8_t **data, size_t *n, int rows, const RegionLayoutKi
 // apply, the panel is scaled and moved so (0 when it has no scale keys to do it with).
 double region_layout_fit(uint8_t *data, size_t n, int apply);
 #define REGION_LAYOUT_MIN_SCALE 0.5
-// As many of rows as fit at REGION_LAYOUT_MIN_SCALE or more: added and the panel fitted (its cursor rects grown for
-// the scale, see cursor_w); its scale in *scale.
+// As many of rows as fit at REGION_LAYOUT_MIN_SCALE or more (at full size when the panel has no scale keys): added and
+// the panel fitted (its cursor rects grown for the scale, see cursor_w); its scale in *scale.
 int region_layout_grow_fit(uint8_t **data, size_t *n, int rows, const RegionLayoutKind *kind, double *scale);
 
 // At the game's RomFS opens and archive lookups (runtime/fs_host.c, runtime/romfs_mods.c): for a panel layout while mod

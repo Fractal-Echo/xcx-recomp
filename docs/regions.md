@@ -92,15 +92,16 @@ region every hook returns what the game had.
   of their menu layout (`ui/image/04010_parts05.wilay` for Region Intel on the Segments and Map tabs,
   `04010_parts04.wilay` for Map Shortcuts, `04030_frontiernet_parts08.wilay` for the FrontierNav tab). When the game
   opens one of them and mod regions exist, the copy it would read (a mod's, else its own from its archive; see Limits
-  for a mod's copy that brings rows of its own) gets a row
-  per mod region and is served from `<profile>/region-layouts/`: the last row and its child components copied one row
-  step on, a special last row (Mira's, hidden in the Map tab's mission view by a track of its placement node) kept
-  last, Region Intel's divider line above each row (`rect_LineNN`) added the same way, the window one row taller per
-  row (Map Shortcuts': see its header band below); Map Shortcuts moves up a row per row (it reaches the screen's bottom) and its rows move down by what its
-  window's header band (part of the window's picture) grows as the window stretches, the FrontierNav panel widens once
-  for a longer name. A panel taller than the screen's band is scaled down as a whole,
-  to half size at the least; Map Shortcuts' cursor box is drawn a fixed amount inside its rect whatever the scale, so
-  when the panel is scaled down its cursor rects are grown to make up for it and the box stays on its row. With no mod region nothing is served.
+  for a mod's copy that brings rows of its own) gets a row per mod region and is served from
+  `<profile>/region-layouts/`: the last row and its child components copied one row step on, a special last row
+  (Mira's, hidden in the Map tab's mission view by a track of its placement node) kept last, Region Intel's divider
+  line above each row (`rect_LineNN`) added the same way, the window one row taller per row (Map Shortcuts': see its
+  header band below); Map Shortcuts moves up a row per row (it reaches the screen's bottom) and its rows move down by
+  what its window's header band (part of the window's picture) grows as the window stretches, the FrontierNav panel
+  widens once for a longer name. A panel taller than the screen's band is scaled down as a whole, to half size at the
+  least; Map Shortcuts' cursor box is drawn a fixed amount inside its rect whatever the scale, so when the panel is
+  scaled down its cursor rects are grown to make up for it and the box stays on its row. With no mod region nothing
+  is served.
 - The field-region test (`region > 24` means "no field") answers 0 for a far region; the discovery flag of a far
   region comes from its `flg`; a probe install also uncovers the hexagons its site names in `SEG_ProbeListZone<id>`.
 
@@ -134,8 +135,9 @@ region every hook returns what the game had.
   screen with the panel at half size or more (25 to 27 in each). Mod regions go in id order; one past that is left out
   of the panel, and the log says so once.
 - A mod's own copy of one of the three panel layouts that brings region rows of its own (more rows than the game's) is
-  not used: the rows are made from the game's copy instead, so two region mods never clash on that file. A copy with
-  the game's row count (a mod that changes the panel itself) keeps its changes and gets the rows added.
+  not used: the rows are made from the game's copy instead, so two region mods never clash on that file (only when
+  no layout can be made from the game's copy does the game read the mod's copy as it is; the log says so). A copy
+  with the game's row count (a mod that changes the panel itself) keeps its changes and gets the rows added.
 - The Enemy Index's "Region Found" filter has fixed checkboxes for the five continents and "Other"; enemies of a far
   region are listed under "Other".
 - A region whose hexagons the game can't find (no `SEG_TerminalZone<id>`) is not a mod region, even if other tables

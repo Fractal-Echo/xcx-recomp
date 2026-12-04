@@ -65,9 +65,16 @@ static void wrf(Buf *b, size_t o, double v) {
 }
 static int in_range(const Buf *b, size_t o, size_t len) { return o <= b->n && len <= b->n - o; }
 
-// Appends len bytes (src, or zeros for NULL) after padding the file to align; the offset written at, 0 on failure.
+// The largest layout read (the game's are a few hundred KB) and made: every offset in the file is a u32, and a layout
+// whose rows copy most of the file each time (a mod's crafted copy) stops at the ceiling instead of growing on.
+#define LAYOUT_MAX_IN ((size_t)16 << 20)
+#define LAYOUT_MAX_OUT ((size_t)64 << 20)
+
+// Appends len bytes (src, or zeros for NULL) after padding the file to align; the offset written at, 0 on failure
+// (b->bad set: out of memory, or the file would pass LAYOUT_MAX_OUT).
 static size_t append(Buf *b, const void *src, size_t len, size_t align) {
     size_t at = (b->n + align - 1) / align * align;
+    if (len > LAYOUT_MAX_OUT || at > LAYOUT_MAX_OUT - len) { b->bad = 1; return 0; }
     if (at + len > b->cap) {
         size_t cap = b->cap ? b->cap : 4096;
         while (cap < at + len) cap *= 2;
@@ -198,7 +205,7 @@ static int row_number(const char *name) {
     if (strncmp(name, "mc_List", 7) || !name[7]) return -1;
     int v = 0;
     for (const char *p = name + 7; *p; p++) {
-        if (*p < '0' || *p > '9') return -1;
+        if (*p < '0' || *p > '9' || v > 9999) return -1;   // not a row name (and no int overflow on a long one)
         v = v * 10 + (*p - '0');
     }
     return v;
@@ -284,7 +291,7 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
         last = bi[0], prev = bi[1], third = bi[2];
         lastn = best[0];
     }
-    if (nrows < 2 || lastn >= 99) return 0;
+    if (nrows < 2 || last < 0 || prev < 0 || lastn >= 99) return 0;   // prev < 0: two components of one row name
     char new_name[16];
     snprintf(new_name, sizeof new_name, "mc_List%02d", lastn + 1);
     int *kids = W->kids, nk = 0;
@@ -786,17 +793,29 @@ int region_layout_grow(uint8_t **data, size_t *n, int rows, const RegionLayoutKi
     return done;
 }
 
+// Whether the panel in data can be scaled (region_layout_fit applies to a copy: 0 when its root has no scale keys).
+static int scalable(const uint8_t *data, size_t n) {
+    uint8_t *t = malloc(n ? n : 1);
+    if (!t) return 0;
+    memcpy(t, data, n);
+    int ok = region_layout_fit(t, n, 1) > 0;
+    free(t);
+    return ok;
+}
+
 // As many of rows as fit: the rows added to *data, the panel then fitted on the screen (region_layout_fit) when it is
-// taller than the band, and its scale in *scale. Rows stop where the panel would go below REGION_LAYOUT_MIN_SCALE; the
-// count is found by halving (the scale only falls as rows are added), each try made from a copy of the original.
+// taller than the band, and its scale in *scale. Rows stop where the panel would go below REGION_LAYOUT_MIN_SCALE (a
+// panel that can't be scaled, below full size: it would run off the screen); the count is found by halving (the scale
+// only falls as rows are added), each try made from a copy of the original.
 int region_layout_grow_fit(uint8_t **data, size_t *n, int rows, const RegionLayoutKind *kind, double *scale) {
     uint8_t *src = malloc(*n ? *n : 1);
     size_t n0 = *n;
     if (!src) return 0;
     memcpy(src, *data, n0);
     int added = region_layout_grow(data, n, rows, kind);
-    double s = region_layout_fit(*data, *n, 0);
-    if (s > 0 && s < REGION_LAYOUT_MIN_SCALE) {
+    double s = region_layout_fit(*data, *n, 0), min = REGION_LAYOUT_MIN_SCALE;
+    if (s > 0 && s < 1 && !scalable(*data, *n)) min = 1;
+    if (s > 0 && s < min) {
         int lo = 0, hi = added;                       // lo rows fit (none do: the game's panel), hi rows don't
         while (hi - lo > 1) {
             int mid = lo + (hi - lo) / 2;
@@ -807,7 +826,7 @@ int region_layout_grow_fit(uint8_t **data, size_t *n, int rows, const RegionLayo
             int got = region_layout_grow(&d, &n1, mid, kind);
             double sm = region_layout_fit(d, n1, 0);
             free(d);
-            if (got == mid && sm >= REGION_LAYOUT_MIN_SCALE) lo = mid;
+            if (got == mid && sm >= min) lo = mid;
             else hi = mid;
         }
         uint8_t *d = realloc(*data, n0 ? n0 : 1);
@@ -843,8 +862,8 @@ static const struct { const char *key; RegionLayoutKind kind; } layouts[] = {
     // Map Shortcuts
     // its header band grows 0.0075 screen widths per unit of window scale (measured: 53 px at the game's 8 rows, about
     // 104 px at 34, on a 2560 px wide screen); its cursor box leaves 95 of its rect's 616 px across and 7 of 85 down
-    // empty at any scale (measured at full size and at 51% on that screen, cursor_grow; kept as shares of the rect, as
-    // the menus are laid out in screen-width units)
+    // empty at any scale (measured at full size and at 51% on that screen only, cursor_grow; kept as shares of the
+    // rect, as the menus are laid out in screen-width units)
     {"ui/image/04010_parts04.wilay",
      {REGION_PANEL_SHORTCUTS, REGION_SHORTCUTS_GAME_ROWS, 1, 0.0, NULL, 0.0075, 95.0 / 616, 7.0 / 85}},
     // Region Intel on the FrontierNav tab
@@ -853,10 +872,11 @@ static const struct { const char *key; RegionLayoutKind kind; } layouts[] = {
 #define NLAYOUTS ((int)(sizeof layouts / sizeof *layouts))
 
 static PlatMutex lock = PLAT_MUTEX_INIT;
-// Per layout, for the rows wanted and the source last asked about: 1 = a file to serve at path, -1 = nothing to serve
-// (no copy could be read or rows added to it, or the file couldn't be written: the game reads what it would have read),
-// 0 = not made yet.
-static struct { int state, rows; char src[1100]; char path[1100]; } made[NLAYOUTS];   // under lock
+// Per layout, for the rows wanted, the source last asked about and the loose mods' generation then (a mod's copy
+// changed in place by the Mods tab: romfs_mods_generation): 1 = a file to serve at path, -1 = nothing to serve (no copy
+// could be read or rows added to it, or the file couldn't be written: the game reads what it would have read), 0 = not
+// made yet.
+static struct { int state, rows; uint32_t gen; char src[1100]; char path[1100]; } made[NLAYOUTS];   // under lock
 
 // The game's own copy: in its archive (where the game keeps these layouts), else a loose RomFS file.
 static uint8_t *game_copy(const char *key, size_t *n) {
@@ -867,7 +887,7 @@ static uint8_t *game_copy(const char *key, size_t *n) {
     int64_t size = 0;
     snprintf(path, sizeof path, "%s:/%s", romfs_mount_name(), key);
     if (romfs_open(&h, path, FS_OPEN_READ)) return NULL;
-    if (!romfs_size(&size, h) && size > 0 && size < (16 << 20) && (d = malloc((size_t)size))) {
+    if (!romfs_size(&size, h) && size > 0 && (uint64_t)size <= LAYOUT_MAX_IN && (d = malloc((size_t)size))) {
         uint64_t got = 0;
         if (romfs_read(&got, h, 0, d, (uint64_t)size) || got != (uint64_t)size) {
             free(d);
@@ -883,10 +903,11 @@ static uint8_t *game_copy(const char *key, size_t *n) {
 // Makes the layout for the rows wanted from the source last asked about. made[li] keeps what was decided for that
 // (want, src) so later opens don't make it again. A file already served stays served when a later make fails (a
 // lookup claimed for it must find a file to open); the usual path (state -1) is taken only when nothing was served.
-static void make(int li, const char *key, int want, int from_mod, const char *src, uint32_t mods) {
+static void make(int li, const char *key, int want, int from_mod, const char *src, uint32_t gen, uint32_t mods) {
     const RegionLayoutKind *kind = &layouts[li].kind;
     uint64_t t0 = plat_now_ns();
     made[li].rows = want;
+    made[li].gen = gen;
     snprintf(made[li].src, sizeof made[li].src, "%s", src);   // src fits: both are 1100 bytes
     int served_before = made[li].state > 0;
     if (!served_before) made[li].state = -1;
@@ -898,30 +919,35 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
         uint64_t n64 = 0;
         d = plat_file_read(src, &n64);
         n = (size_t)n64;
+        if (d && n64 > LAYOUT_MAX_IN) {   // far past any menu layout: treated as one that can't be read
+            free(d);
+            d = NULL;
+        }
     } else {
         d = game_copy(key, &n);
     }
-    int have = d ? region_layout_rows(d, n) : -1, added = 0;
+    int have = d ? region_layout_rows(d, n) : -1, added = 0, set_aside = 0;
     if (from_mod && have > kind->game_rows) {
-        // a mod's copy with rows of its own for regions (made by hand or by the old layout tool, before rows were made
-        // here): two such mods would clash on the file, and the rows are made here for every mod region anyway, so it
-        // is set aside and the game's copy used. A mod's copy with the game's row count (a mod that changes the panel
-        // itself) keeps its changes and gets the rows.
+        // a mod's copy with region rows of its own: two such mods would clash on the file, and the rows are made here
+        // for every mod region anyway, so it is set aside and the game's copy used. A mod's copy with the game's row
+        // count (a mod that changes the panel itself) keeps its changes and gets the rows. When nothing can be served
+        // from the game's copy, the game opens the mod's copy as it is (fs_host.c open_file: romfs_mod_file).
         rt_log("regions: %s: a mod's copy brings %d rows of its own; it is not used (rows for mod regions are made "
                "from the game's copy)", key, have);
         free(d);
         d = game_copy(key, &n);
         from_mod = 0;
+        set_aside = 1;
         have = d ? region_layout_rows(d, n) : -1;
     }
     if (!d || have < 0) {
         // the usual path: the copy the game would read anyway
         if (!d)
-            rt_log("regions: %s: the %s copy can't be read; no rows for mod regions in this panel", key,
-                   from_mod ? "mod's" : "game's");
+            rt_log("regions: %s: the %s copy can't be read; no rows for mod regions in this panel%s", key,
+                   from_mod ? "mod's" : "game's", set_aside ? " (the mod's copy is used as it is)" : "");
         else
-            rt_log("regions: %s: the %s copy is not a layout rows can be added to; used as it is", key,
-                   from_mod ? "mod's" : "game's");
+            rt_log("regions: %s: the %s copy is not a layout rows can be added to; %s", key,
+                   from_mod ? "mod's" : "game's", set_aside ? "the mod's copy is used as it is" : "used as it is");
         free(d);
         return;
     }
@@ -929,8 +955,9 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
     if (have < want) {
         added = region_layout_grow_fit(&d, &n, want - have, kind, &sc);
         if (added < want - have)
-            rt_log("regions: %s: rows for %d of %u mod region(s): more would make the panel smaller than half size on "
-                   "the screen, or the layout's shape stopped them", key, added, mods);
+            rt_log("regions: %s: rows for %d of %u mod region(s): more would not fit on the screen (at half size, or at "
+                   "full size for a copy whose panel can't be scaled), or the layout's shape stopped them", key, added,
+                   mods);
         if (sc > 0 && sc < 1)
             rt_log("regions: %s: the panel is drawn at %.0f%% to fit the screen with %d rows", key, sc * 100,
                    have + added);
@@ -964,8 +991,9 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
                (double)(plat_now_ns() - t0) / 1e6);
     } else {
         rt_log("regions: %s: the layout with rows for mod regions can't be written under %s%s", key, cfg->profile,
-               served_before ? "; the one made before stays" : from_mod ? "; the mod's copy is used as it is"
-                                                                         : "; the game's own copy is used");
+               served_before            ? "; the one made before stays"
+               : from_mod || set_aside ? "; the mod's copy is used as it is"
+                                        : "; the game's own copy is used");
     }
     free(d);
 }
@@ -985,10 +1013,12 @@ int region_layout_file(const char *path, char *out, size_t cap) {
     if (li < 0) return 0;
     int want = layouts[li].kind.game_rows + (int)region_panel_rows(layouts[li].kind.panel);
     char src[1100] = "";
+    uint32_t gen = romfs_mods_generation();
     int from_mod = romfs_mod_file(key, src, sizeof src);
     if (!from_mod) src[0] = 0;
     plat_mutex_lock(&lock);
-    if (!made[li].state || made[li].rows != want || strcmp(made[li].src, src)) make(li, key, want, from_mod, src, mods);
+    if (!made[li].state || made[li].rows != want || made[li].gen != gen || strcmp(made[li].src, src))
+        make(li, key, want, from_mod, src, gen, mods);
     int ok = made[li].state > 0 && (!out || snprintf(out, cap, "%s", made[li].path) < (int)cap);
     plat_mutex_unlock(&lock);
     return ok;

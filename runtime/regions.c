@@ -1195,7 +1195,9 @@ void region_mi_missions(uint64_t root) {
     for (uint32_t j = 0; j < mod_regions; j++) {
         uint32_t slot = mod_order[j], id = region_id(slot), n = 0;
         uint64_t node = root;
-        for (int steps = 0; node && steps < 64; steps++) {   // a balanced tree of the game's regions: a few steps
+        // a balanced tree of at most 256 region ids is under 20 deep, so the cap is never reached on a real tree; it
+        // only ends a walk through a broken one (the count then reads 0)
+        for (int steps = 0; node && steps < 64; steps++) {
             uint32_t key = LD32(node + 0x1c);
             if (key == id) { n = LD32(node + 0x20); break; }
             node = LD64(node + (key > id ? 0 : 8));
