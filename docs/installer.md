@@ -49,7 +49,9 @@ the paths live outside it:
   which writes nothing outside the install folder by default, the unpacked tarball keeps it in its own folder
   (`XCX-Setup/setup.json`), the AppImage keeps none (its folder is a read-only mount), and a repository checkout uses
   `$XDG_CONFIG_HOME/xcx-recomp/setup.json` (default `~/.config`). `XCX_SETUP_RECENT=<file>` names the file instead, on
-  any system: set it to make the AppImage remember.
+  any system: set it to make the AppImage remember. Under RecompLauncher (`RECOMPLAUNCHER=1` with
+  `RECOMPLAUNCHER_DATA` set) it is `setup.json` in the launcher's data folder for the game, on every system, so the
+  launcher keeps it with the game.
 - The install folder's `xcx-install.json` records `"paths"`, the files the last run named (`--game` as given, not what
   it resolved to; a run given only `--dest` keeps them). The CLI writes them, so a run from RecompLauncher or a script
   counts too, and picking another install folder in the window fills the empty fields from that folder.
