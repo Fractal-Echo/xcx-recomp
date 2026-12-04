@@ -111,6 +111,9 @@ region every hook returns what the game had.
 ## Limits
 
 - Only the 2.0.0 update's build gets the hooks.
+- A mod that gives hexagons to id 20 or 23 uses the game's own discovery flag (6168 or 6171): entering the region sets
+  it in the game's save itself, and it stays there after the mod is removed. That is harmless, as the game has no
+  hexagons there.
 - Which regions are mod regions is decided once a boot: a mod with regions switched on or off while the game runs takes
   effect at the next start (as its data tables do).
 - In a far region the minimap shows the land but no outline of the current hexagon; the Segments tab, the survey
