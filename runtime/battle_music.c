@@ -91,9 +91,13 @@ static int ordinary_fight(uint64_t d) {
     return 0;
 }
 
-// Before the game picks the layer to play; x0 is the music manager. It runs on the game thread that updates the music;
-// the director's fields are read without a lock, as the game's own pick reads them: a fight that raises its rank at that
-// moment sets the battle layer and the manager's pick request again (main+0xddc80), so a later pick sees the new rank.
+// Before the game picks the layer to play; x0 is the music manager. The pick and the director's writes of the layer flags
+// share one guest thread, one after the other: the director's update (main+0xdd8d0) sets the battle layer and the pick
+// request (main+0xddc80) and then tail-calls the music manager's update (its vtable +0x20, main+0xdb8e0), which runs the
+// pick. The game's other writers of a layer's flags (main+0xdc034, main+0xdc1c0) are plain read-modify-writes without a
+// lock too, so the game keeps these words on one thread, and nothing writes the word between the hook's read and its
+// write. A Tyrant joining raises the rank first; the director's next update then sets the layer and the hook, reading the
+// new rank, leaves it.
 void rt_battle_music_pick(Cpu *c) {
     if (!__atomic_load_n(&on, __ATOMIC_ACQUIRE)) return;
     uint64_t d = *(volatile uint64_t *)(base + DIRECTOR);

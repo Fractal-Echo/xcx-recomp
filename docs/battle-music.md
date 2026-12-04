@@ -10,9 +10,10 @@ version 2.0.0.".
 |---|---|---|---|
 | Battle music | `battle_music` | `original`, `big_fights` (*Big fights only*) | `original` (*Original*) |
 
-An unknown word means Original. A change takes effect with the next fight: the music only changes layers when a fight
-starts or its rank rises (or an event's music comes and goes), so a fight already under way mostly keeps what it has.
-Nothing is saved and no game file changes.
+An unknown word means Original. A change takes effect the next time the music changes layers: when a fight starts,
+when its rank rises, when its fight-start track times out (28 seconds in), or when an event's music comes and goes. So a
+change in the first 28 seconds of an ordinary fight takes effect in that fight (to *Big fights only*, the field's music
+comes back then); a later change waits for the next fight. Nothing is saved and no game file changes.
 
 ## What counts as a big fight
 
@@ -23,9 +24,11 @@ With *Big fights only*, a fight keeps the field's music only while all of these 
 - the enemy's battle track is one of the game's two common battle themes (the ones most ordinary enemies use);
 - no scripted battle is running (the barrier a story or mission fight raises around the player).
 
-So Tyrants, bosses, enemies with a theme of their own and story or mission fights play their music as before. When a
-Tyrant joins an ordinary fight, the game raises the fight's rank and its theme starts at that moment, as it would
-after any other battle track. When the fight ends, the field's music goes on from where it was.
+So Tyrants, bosses, enemies with a theme of their own and story or mission fights play their music as before. In an
+ordinary fight the whole battle layer is held back, so the fight-start track the game picks for a fight's first 28
+seconds is held back as well. When a Tyrant joins an ordinary fight, the game raises the fight's rank and its theme
+starts at that moment, as it would after any other battle track. When the fight ends, the field's music goes on from
+where it was.
 
 ## How it works
 

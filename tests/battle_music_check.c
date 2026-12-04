@@ -82,6 +82,10 @@ int main(void) {
     lock(lock_b, 0);
     CHECK(!plays(1, 0, "x45_00"), "plays after the locks ended");
 
+    // a second start of a lock that is on is not counted: one end frees the music
+    lock(lock_a, 1), lock(lock_a, 1), lock(lock_a, 0);
+    CHECK(!plays(1, 0, "x45_00"), "a doubled start was counted twice");
+
     // a barrier of the area has no id and doesn't count
     lock(barrier, 1);
     CHECK(!plays(1, 0, "x45_00"), "a barrier without an id counts");
