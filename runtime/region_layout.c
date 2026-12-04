@@ -917,9 +917,10 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
     uint8_t *d = NULL;
     if (from_mod) {
         uint64_t n64 = 0;
-        d = plat_file_read(src, &n64);
+        int64_t size = plat_file_size(src);   // over LAYOUT_MAX_IN: not read, treated as unreadable
+        d = size >= 0 && (uint64_t)size <= LAYOUT_MAX_IN ? plat_file_read(src, &n64) : NULL;
         n = (size_t)n64;
-        if (d && n64 > LAYOUT_MAX_IN) {   // far past any menu layout: treated as one that can't be read
+        if (d && n64 > LAYOUT_MAX_IN) {       // grew since it was sized
             free(d);
             d = NULL;
         }
@@ -942,12 +943,15 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
     }
     if (!d || have < 0) {
         // the usual path: the copy the game would read anyway
+        const char *then = served_before ? "the one made before stays"
+                           : set_aside   ? "the mod's copy is used as it is"
+                                         : "the copy is used as it is";
         if (!d)
-            rt_log("regions: %s: the %s copy can't be read; no rows for mod regions in this panel%s", key,
-                   from_mod ? "mod's" : "game's", set_aside ? " (the mod's copy is used as it is)" : "");
+            rt_log("regions: %s: the %s copy can't be read; no new rows for mod regions in this panel (%s)", key,
+                   from_mod ? "mod's" : "game's", then);
         else
             rt_log("regions: %s: the %s copy is not a layout rows can be added to; %s", key,
-                   from_mod ? "mod's" : "game's", set_aside ? "the mod's copy is used as it is" : "used as it is");
+                   from_mod ? "mod's" : "game's", then);
         free(d);
         return;
     }

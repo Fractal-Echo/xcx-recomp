@@ -39,12 +39,14 @@ def row_y(r, rows):
     return (rows - 2) * STEP + MIRA_GAP - STEP if r == rows else (r - 2) * STEP
 
 
-def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_rects=False, top_scale=True):
+def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_rects=False, top_scale=True,
+          rename=None):
     """A layout: components top, mc_Top, mc_ListNN..01 (each optionally followed by a child component mc_Kid), the
     window rect in mc_Top, placement nodes for top (2 position + 2 scale keys), the window and each row. lines: a
     divider line above each row as Region Intel has them (rects rect_LineNN, the last one on a special node). cursor:
     each row has Map Shortcuts' rects rect_Base, rect_Cursor and rect_CursorHi (CURSOR_RECT, pixel box CURSOR_PX);
-    share_rects: all the rows point at one rect table."""
+    share_rects: all the rows point at one rect table. top_scale False: top's node has no scale keys. rename: names
+    written in place of the given components' names (the layout's shape stays)."""
     # ---- placement nodes: table at +64, arrays after it
     nnodes = 2 + rows + (rows if lines else 0)
     arrays = bytearray()
@@ -146,7 +148,7 @@ def build(rows=3, kid=False, top_frame=True, lines=False, cursor=False, share_re
             ents.append([0, fr, 0, put(display([], [[], [], []])), put(struct.pack('<2I', 0, 8)), start, 0])
         blocks[name] = start
     for i, name in enumerate(names):
-        ents[i][6] = put(name.encode() + b'\0', 1)
+        ents[i][6] = put((rename or {}).get(name, name).encode() + b'\0', 1)
     struct.pack_into('<I', u13, rect_name_at, put(b'rect_Window\0', 1))
     for k, r in enumerate(range(rows, 0, -1) if lines else ()):
         struct.pack_into('<I', u13, rect_name_at + 32 * (1 + k), put(b'rect_Line%02d\0' % r, 1))
@@ -286,7 +288,7 @@ class RegionLayout(unittest.TestCase):
         src, out = t / 'in.wilay', t / 'out.wilay'
         src.write_bytes(data)
         r = subprocess.run([str(self.exe), str(src), str(out), str(rows), str(move_up), str(widen), str(fit), *also],
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True, check=True, timeout=60)
         w = r.stdout.split()
         return {w[i]: float(w[i + 1]) for i in range(0, len(w), 2)}, out.read_bytes()
 
@@ -401,6 +403,16 @@ class RegionLayout(unittest.TestCase):
                 bad = bytearray(data)
                 bad[at] = v
                 self.run_check(bytes(bad), 3, fit=2)
+
+    def test_odd_row_names(self):
+        # two components of one row name (no second row to step from): refused, the file as it was (add_row's
+        # prev < 0 check stops it before it reads a node for the missing row; later checks would refuse it too)
+        data = build(rows=2, rename={'mc_List01': 'mc_List02'})
+        res, out = self.run_check(data, 2)
+        self.assertEqual((res['added'], out), (0, data))
+        # a name with too many digits for a row number is not a row (10^10 would wrap to a positive int)
+        res, _ = self.run_check(build(rename={'mc_List01': 'mc_List10000000000'}), 0)
+        self.assertEqual(res['rows'], 2)
 
     def test_failed_row_leaves_the_file_as_it_was(self):
         # without a frame for `top` the move up fails after the window was already grown: the row is undone whole
