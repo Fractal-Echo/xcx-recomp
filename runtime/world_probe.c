@@ -398,8 +398,10 @@ static int spot_save(const char *note, char *name, size_t namen, char *pic, size
         rt_log("spot: not saved: could not write %s", path);
         return 0;
     }
-    rt_log("spot: saved %s: player %.3f %.3f %.3f, camera %.3f %.3f %.3f yaw %.2f pitch %.2f, map %s, %s", name, pl[0],
-           pl[1], pl[2], cp[0], cp[1], cp[2], yaw, pitch, map[0] ? map : "?", path);
+    const char *own = test_key("XCX_SPOT_DIR");
+    rt_log("spot: saved %s: player %.3f %.3f %.3f, camera %.3f %.3f %.3f yaw %.2f pitch %.2f, map %s, %s%s", name, pl[0],
+           pl[1], pl[2], cp[0], cp[1], cp[2], yaw, pitch, map[0] ? map : "?", path,
+           own && *own ? "" : " (the profile's own folder: XCX_SPOT_DIR is not set)");
     return 1;
 }
 
