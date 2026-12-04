@@ -3007,7 +3007,7 @@ static void perf_draw(const MenuTarget *t, float scale) {
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
 }
 
-// While the shader seed is prepared in the background (gfx_shader_prepare_start): a small line in the top
+// While the setup's shader seed is prepared in the background (gfx_shader_prepare_start): a small line in the top
 // left corner, so a player who sees objects appear late knows why and that it ends. Nothing once it is done.
 static bool prep_active(int *pct) {
     int64_t done = 0, total = 0;
