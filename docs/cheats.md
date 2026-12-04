@@ -13,7 +13,8 @@ Cheats change the running game, and the game saves what it finds in memory. Back
 For the 2.0.0 update (build `EC4ED46BBC4A9EBB`) the recomp carries the community cheat list for 1.0.2, whose
 addresses 2.0.0 keeps: codes by pspmaster, TomSwitch, ranma99vn, Nic87, zzpong and WiduraGoez, collected by Muezaa.
 The names were cleaned up for the menu; the codes are unchanged, except four. Max Funds is the recomp's own: it sets
-Funds to 99,999,999, the game's cap, once a save is loaded. Items Not Used Up in Battle or Upgrades also skips the two
+Funds to 99,999,999, the game's cap, once a save is loaded, and clears the register it used, so the cheats after it
+write where they mean to (see Cheat files). Items Not Used Up in Battle or Upgrades also skips the two
 stores after the count that empty the item's slot when the stack is no larger than the amount used, so a stack of one
 (often the case with Skell battle items) stays as well. The list is `tools/data/cheats/EC4ED46BBC4A9EBB.txt`.
 The runtime embeds it and every install builds its code cheats into the game, so they need no files and no extra
@@ -62,7 +63,13 @@ the 2.0.0 update that is `EC4ED46BBC4A9EBB`, which the Cheats tab also shows. Fi
 because their addresses point at something else in this one. The 1.0.1 cheats that circulate for this game are in
 that group, so their offsets have to be found again in 2.0.0.
 
-Cheats run 12 times a second, as they do under Atmosphere. The cheats of one file share registers within a pass.
+Cheats run 12 times a second, as they do under Atmosphere. The cheats of one file share registers within each of those
+runs: they start at 0, then the master codes run, then the switched-on cheats in file order. A register a cheat leaves
+set is still set in the cheats after it, and an instruction or memory write (opcode 0) adds its offset register to
+the address. Almost every cheat writes with offset register 0, so a cheat that leaves r0 set sends the writes of the
+later cheats the interpreter runs (button cheats such as Hover and the item cheats) elsewhere, and they do nothing;
+the code cheats the setup builds into the game don't go through registers. Clear such a register at the end of the
+cheat (`400R0000 00000000 00000000`). `tests/cheats_registers_test.py` checks the built-in list for this.
 Memory region 0 is `main`, and pointers read from the game can be followed as they are. The pause and resume opcodes
 (`FF0`, `FF1`) do nothing. The debug log opcode (`FFF`) writes to `logs/xcx.log` when its value changes.
 
@@ -88,8 +95,9 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
 - Cheats that mix code changes with other opcodes (button conditions, data the cave and the cheat share, such as
   Hover or the item cheats) run in the interpreter, which keeps their code changes aside: each state of the
   code they can write is a patch set, and the one that matches what the cheat last wrote is on.
-- A cheat the setup can't build in shows as unavailable, with the reason: a call in the middle of a cave, or code
-  changes with too many states.
+- A cheat the setup can't build in shows as unavailable, with the reason: a call in the middle of a cave, code changes
+  with too many states, or a change to an instruction one of the port's own hooks needs. Only that cheat is
+  left out.
 - Two cheats of one file that change the same instruction, each with its own words (Infinite HP and Infinite TP both
   branch into one code cave and fill in their own store there), get a combination set too: while both are on, it runs
   the cave with both changes. Cheats whose changes disagree on a word (Damage Dealt x4 and x16) don't combine: the
