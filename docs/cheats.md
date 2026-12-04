@@ -22,8 +22,8 @@ setup run. Values a cheat set stay where they are when it is switched off.
 The other two, Silver Chests Always and Gold Chests Always, let the game roll the chest's color first. A gold or silver
 chest draws its gear and key (precious) items from the enemy's row for that color, and a mission target can keep its
 key item in one of those rows only. So a chest whose rolled row holds a key item keeps the rolled color, and every
-other chest, a bronze one or no chest at all included, gets the cheat's color. With both on, Silver Chests Always
-wins.
+other chest, a bronze one or no chest at all included, gets the cheat's color. The two share one row, so only one of
+them is on; where `cheats-enabled.txt` names both (an older file), Silver Chests Always stays on.
 
 Built-in cheats that set one thing to different values share one row, Off or one of them: Movement Speed, Soul Voice
 Prompts, Affinity, Class Rank EXP, EXP, Damage Dealt, Enemy Stats, Chests Always, Drops Only and Ground Weapon Type
@@ -58,9 +58,10 @@ mods/
 ```
 
 `cheats-enabled.txt` holds one line per cheat that is on: the mod folder, a tab and the cheat name (`Built-in` is the
-folder of the port's own cheats). To edit it by hand, close the game first (or press **Reload cheats** afterward), keep
-the tab a tab and save it as UTF-8. A BOM at its start, CRLF line ends and `#` lines are accepted. The menu rewrites the
-file when a cheat is switched, and then `#` lines are gone.
+folder of the port's own cheats). A name that a cheat file repeats gets `#2`, `#3` ... after it from its second
+cheat on, so each of them is switched on its own. To edit it by hand, close the game first (or press **Reload cheats**
+afterward), keep the tab a tab and save it as UTF-8. A BOM at its start, CRLF line ends and `#` lines are accepted. The
+menu rewrites the file when a cheat is switched, and then `#` lines are gone.
 
 A file has a `[Name]` line per cheat, followed by lines of eight-digit hex words. All opcodes are supported. `{Name}`
 marks a master code, which always runs. Sections without code, such as credits, are dropped.
@@ -106,9 +107,14 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
   (Damage Dealt x4, Damage Dealt x16 and One-Hit Kill set one multiplier; the steps of EXP, Affinity, Enemy Stats,
   the weather and the forced weapon types) and cheats of different files on the same instruction. Where
   `cheats-enabled.txt` has more than one of them on (an older file, or one edited by hand), the one that already ran
-  stays on and the others are switched off, so the game acts as before: the earliest in the cheat files (the built-in
-  list first, then the mod folders by name). Of Damage Dealt x4, x16 and One-Hit Kill, Damage Dealt x4 stays. Button
-  cheats aren't counted: they act only while their buttons are held.
+  stays on and the others are switched off: the earliest in the cheat files (the built-in list first, then the mod
+  folders by name). Of Damage Dealt x4, x16 and One-Hit Kill, Damage Dealt x4 stays. A cheat switched off this way
+  wins no later pair: where A clashes with B and B with C, but A not with C, A and C stay on. A cheat is on or off as a
+  whole, as the menu shows it, so one that changes more code than it shares stops acting there too: a cheat that acts
+  in part is neither of the two. Of the built-in pairs, only Enemy Stats x3 changes code that x0.5 and x2 leave as
+  the game has it: the low half of the stat multiplier. With x3 and one of them on, the game ran that one's multiplier
+  0.4% too high; now it runs it exactly. Every other pair acts as before. A group row also names the cheats of other
+  files on its code. Button cheats aren't counted: they act only while their buttons are held.
 - The setup lists what it built in `build-cache/cheats.status` next to `xcx.exe`.
 
 The 1.0.2 cheats work on 2.0.0: their addresses are the same. Rename the file to `EC4ED46BBC4A9EBB.txt`.

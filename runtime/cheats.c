@@ -103,12 +103,18 @@ static char *state_path(char *out, size_t cap) {
     return out;
 }
 
-static char *state_line(const char *source, const char *cheat) {
-    size_t n = strlen(source) + strlen(cheat) + 2;
-    char *s = malloc(n);
-    if (!s) rt_fatal("cheats: out of memory");
-    snprintf(s, n, "%s\t%s", source, cheat);
-    return s;
+// The line of cheat k of source s: "<source>\t<name>". A name repeated in one file gets "#2", "#3" ... after it, as the
+// setup's name hash does (match_status), so each of two cheats with one name is switched on and off on its own.
+static char *state_line(const Source *s, int k) {
+    const char *cheat = s->cheats.cheats[k].name;
+    int seen = 1;
+    for (int j = 0; j < k; j++) seen += !strcmp(s->cheats.cheats[j].name, cheat);
+    size_t n = strlen(s->name) + strlen(cheat) + 16;
+    char *line = malloc(n);
+    if (!line) rt_fatal("cheats: out of memory");
+    if (seen == 1) snprintf(line, n, "%s\t%s", s->name, cheat);
+    else snprintf(line, n, "%s\t%s#%d", s->name, cheat, seen);
+    return line;
 }
 
 static int state_find(const char *line) {
@@ -164,8 +170,8 @@ static void state_write(void) {
     free(text);
 }
 
-static void state_set(const char *source, const char *cheat, int on) {
-    char *s = state_line(source, cheat);
+static void state_set(const Source *src, int k, int on) {
+    char *s = state_line(src, k);
     int at = state_find(s);
     if (on && at < 0) {
         state_push(s);
@@ -498,7 +504,7 @@ static void add_source(const char *name, const char *text, size_t n) {
     if (code_end) cheat_scan_code_writes(&s->cheats, code_end);
     for (int k = 0; k < s->cheats.count; k++) {
         Cheat *c = &s->cheats.cheats[k];
-        char *line = state_line(s->name, c->name);
+        char *line = state_line(s, k);
         c->enabled = state_find(line) >= 0;
         free(line);
     }
@@ -544,7 +550,7 @@ static int clash_off(int s, int k) {
             Cheat *c = &o->cheats.cheats[clashes[i].cheat[!side]];
             if (!c->enabled) continue;
             c->enabled = 0;
-            state_set(o->name, c->name, 0);
+            state_set(o, clashes[i].cheat[!side], 0);
             apply_sets(o);
             rt_log("cheats: %s: %s off: it changes the same code as %s, and only one of them can act", o->name, c->name,
                    sources[s].cheats.cheats[k].name);
@@ -553,10 +559,14 @@ static int clash_off(int s, int k) {
     return n;
 }
 
-// Where cheats-enabled.txt switches on cheats that clash, the one that runs today stays on, so an update changes
-// nothing in the game: a patch site runs its first switched-on alternative, and each clash line names the earlier
-// cheat of the patch file first (tools/cheats.py clashes). Of Damage Dealt x4, x16 and One-Hit Kill, Damage Dealt x4
-// stays. The lines come in patch file order, so a cheat already switched off by an earlier pair wins no later one.
+// Where cheats-enabled.txt switches on cheats that clash, the one that runs at the shared instruction today stays on: a
+// patch site runs its first switched-on alternative, and each clash line names the earlier cheat of the patch file
+// first (tools/cheats.py clashes). Of Damage Dealt x4, x16 and One-Hit Kill, Damage Dealt x4 stays. The lines come in
+// patch file order, so a cheat already switched off by an earlier pair wins no later one: with A-B and B-C clashing
+// and A-C not, A and C stay on. A cheat is on or off as a whole, as in the menu, so a loser that also changes code
+// the winner does not stops acting there too: a cheat acting in part is neither of the two. Of the built-in pairs only
+// Enemy Stats x3 has such code: the low half of the multiplier, which x0.5 and x2 leave as the game has it, so with
+// both on the winner's multiplier ran 0.4% high and now runs exactly. Every other built-in loser acted nowhere.
 static void settle_clashes(void) {
     for (int i = 0; i < nclashes; i++) {
         const Clash *p = &clashes[i];
@@ -565,7 +575,7 @@ static void settle_clashes(void) {
         Cheat *l = &ls->cheats.cheats[p->cheat[1]];
         if (!w->enabled || !l->enabled) continue;
         l->enabled = 0;
-        state_set(ls->name, l->name, 0);
+        state_set(ls, p->cheat[1], 0);
         apply_sets(ls);
         rt_log("cheats: %s: %s off: it changes the same code as %s, which runs in its place, and only one of them can "
                "act", ls->name, l->name, w->name);
@@ -792,7 +802,7 @@ void cheats_set(int i, int on) {
     Cheat *c = cheat_at(i, &s);
     if (c) {
         c->enabled = on != 0;
-        state_set(s->name, c->name, on);
+        state_set(s, (int)(c - s->cheats.cheats), on);
         if (on) clash_off((int)(s - sources), (int)(c - s->cheats.cheats));   // before this cheat's set goes on
         apply_sets(s);
         rt_log("cheats: %s: %s %s", s->name, c->name, on ? "on" : "off");
@@ -800,26 +810,47 @@ void cheats_set(int i, int on) {
     plat_mutex_unlock(&lock);
 }
 
-int cheats_clash_names(int i, char *out, size_t cap) {
-    Source *s = NULL;
+static int by_place(const void *a, const void *b) {   // two {source, cheat} pairs, in list order
+    const int *x = a, *y = b;
+    return x[0] != y[0] ? x[0] - y[0] : x[1] - y[1];
+}
+
+int cheats_clash_names(const int *rows, int nrows, char *out, size_t cap, int *shown) {
     int n = 0, full = !cap;   // full: a name did not fit, and the list ends at the last one that did
     size_t len = 0;
     if (cap) out[0] = 0;
+    *shown = 0;
     plat_mutex_lock(&lock);
-    Cheat *c = cheat_at(i, &s);
-    for (int j = 0; c && j < nclashes; j++)
+    int mine[CHEATS_CLASH_ROWS][2], nmine = 0;   // the rows' {source, cheat}
+    for (int r = 0; r < nrows && nmine < CHEATS_CLASH_ROWS; r++) {
+        Source *s = NULL;
+        Cheat *c = cheat_at(rows[r], &s);
+        if (c) mine[nmine][0] = (int)(s - sources), mine[nmine][1] = (int)(c - s->cheats.cheats), nmine++;
+    }
+    int (*found)[2] = nclashes ? malloc((size_t)nclashes * 2 * sizeof *found) : NULL;   // the others, once each
+    if (nclashes && !found) rt_fatal("cheats: out of memory");
+    for (int j = 0; j < nclashes; j++)
         for (int side = 0; side < 2; side++) {
-            if (&sources[clashes[j].source[side]] != s || clashes[j].cheat[side] != (int)(c - s->cheats.cheats))
-                continue;
-            const Source *o = &sources[clashes[j].source[!side]];
-            const char *name = o->cheats.cheats[clashes[j].cheat[!side]].name;
-            n++;
-            if (full) continue;
-            int w = o == s ? snprintf(out + len, cap - len, "%s%s", len ? ", " : "", name)
-                           : snprintf(out + len, cap - len, "%s%s: %s", len ? ", " : "", o->name, name);
-            if (w > 0 && len + (size_t)w < cap) len += (size_t)w;
-            else out[len] = 0, full = 1;
+            int is_mine = 0, other_mine = 0, os = clashes[j].source[!side], oc = clashes[j].cheat[!side];
+            for (int r = 0; r < nmine; r++) {
+                is_mine |= mine[r][0] == clashes[j].source[side] && mine[r][1] == clashes[j].cheat[side];
+                other_mine |= mine[r][0] == os && mine[r][1] == oc;
+            }
+            int seen = 0;
+            for (int f = 0; f < n && !seen; f++) seen = found[f][0] == os && found[f][1] == oc;
+            if (is_mine && !other_mine && !seen) found[n][0] = os, found[n][1] = oc, n++;
         }
+    if (n) qsort(found, (size_t)n, sizeof *found, by_place);
+    for (int f = 0; f < n && !full; f++) {
+        const Source *o = &sources[found[f][0]];
+        const char *name = o->cheats.cheats[found[f][1]].name;
+        // "name" for a cheat of the first row's own file, "mod: name" for another's
+        int w = found[f][0] == mine[0][0] ? snprintf(out + len, cap - len, "%s%s", len ? ", " : "", name)
+                                          : snprintf(out + len, cap - len, "%s%s: %s", len ? ", " : "", o->name, name);
+        if (w > 0 && len + (size_t)w < cap) len += (size_t)w, ++*shown;
+        else out[len] = 0, full = 1;
+    }
+    free(found);
     plat_mutex_unlock(&lock);
     return n;
 }

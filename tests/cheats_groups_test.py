@@ -24,6 +24,17 @@ def groups():
     return out
 
 
+def tables():
+    """The bodies of runtime/ui_text.c's full tables, by name: English, Russian and Simplified Chinese."""
+    src = TEXT.read_text(encoding='utf-8')
+    out = {}
+    for name in ('text_en', 'text_ru', 'text_zh_hans'):
+        m = re.search(r'static const char \*const ' + name + r'\[UI_TEXT_COUNT\] = \{(.*?)\n\};', src, re.S)
+        assert m, f'{name} not found in {TEXT}'
+        out[name] = m.group(1)
+    return out
+
+
 def sections():
     """The cheat list's [Name] sections in order, labels and notes included."""
     return re.findall(r'^\[(.+)\]\s*$', CHEATS.read_text(encoding='utf-8'), re.M)
@@ -60,10 +71,30 @@ class Groups(unittest.TestCase):
             shown = [s for _, s in choices]
             self.assertEqual(len(shown), len(set(shown)), label)
 
-    def test_descriptions_in_english_and_russian(self):
-        text = TEXT.read_text(encoding='utf-8')
-        for label, desc, _ in groups():
-            self.assertGreaterEqual(text.count(f'[{desc}] ='), 2, f'{label}: {desc}')
+    def test_texts_in_every_menu_language(self):
+        # each group's description and the notes the rows add, in each of the menu's full tables
+        ids = [desc for _, desc, _ in groups()] + [
+            'UI_CHEATS_CLASH_NOTE', 'UI_CHEATS_CLASH_MORE', 'UI_CHEATS_GROUP_CLASH', 'UI_CHEATS_GROUP_NOTE',
+            'UI_CHEATS_GROUP_NOW']
+        for lang, body in tables().items():
+            for i in ids:   # an entry starts a line or follows another one's comma; a commented-out one is missing
+                self.assertRegex(body, rf'(?m)(^|,)[ \t]*\[{i}\] =', f'{lang}: {i}')
+
+    def test_chinese_uses_the_tables_word_for_cheat(self):
+        # The Simplified Chinese table's word for a cheat is the one its "Built-in cheats (%d)" and "Cheat files (%d)"
+        # labels share; the clash and group texts must use it too, not another word
+        body = tables()['text_zh_hans']
+
+        def value(i):
+            m = re.search(r'\[' + i + r'\] =\s*((?:"(?:[^"\\]|\\.)*"\s*)+)', body)
+            self.assertIsNotNone(m, i)
+            return ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)))
+
+        a, b = (re.sub(r'\W*%d\W*', '', value(i)) for i in ('UI_CHEATS_LIST_BUILTIN', 'UI_CHEATS_LIST_FILES'))
+        word = max((a[i:j] for i in range(len(a)) for j in range(i + 1, len(a) + 1) if a[i:j] in b), key=len)
+        self.assertGreaterEqual(len(word), 2, (a, b))
+        for i in ('UI_CHEATS_CLASH_NOTE', 'UI_CHEATS_GROUP_CLASH', 'UI_CHEATS_GROUP_NOTE', 'UI_CHEATS_GROUP_NOW'):
+            self.assertIn(word, value(i), i)
 
 
 if __name__ == '__main__':

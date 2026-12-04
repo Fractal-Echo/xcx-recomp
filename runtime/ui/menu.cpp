@@ -1260,6 +1260,20 @@ static void cheat_group_rows(int n, CheatGroupRows &out) {
     }
 }
 
+// The cheats that change the same code as the given rows (cheats_clash_names), ending in "and N more" where they do
+// not all fit in out. Returns how many there are.
+static int cheat_clash_list(const int *rows, int nrows, char *out, size_t cap) {
+    char more[96];
+    snprintf(more, sizeof more, menu_text(UI_CHEATS_CLASH_MORE), 999);   // room for the ending, kept free below
+    size_t keep = cap > strlen(more) + 1 ? cap - strlen(more) : 0;
+    int shown = 0, n = cheats_clash_names(rows, nrows, out, keep, &shown);
+    if (n > shown && shown) {
+        size_t len = strlen(out);
+        snprintf(out + len, cap - len, menu_text(UI_CHEATS_CLASH_MORE), n - shown);
+    }
+    return n;
+}
+
 // The row of group g: Off, or the choice that is on. More than one can be on only where the cheats combine
 // (Movement Speed: the fastest acts, the last of the list), so the last one on is shown, and a pick switches the others
 // off. Clashing cheats are down to one at load already (cheats.c settle_clashes).
@@ -1272,14 +1286,19 @@ static void cheat_group_row(int g, const CheatGroupRows &gr) {
         names[k + 1] = grp.choices[k].shown;
         if (cheats_row(gr.rows[g][k]).enabled) cur = k + 1;
     }
-    char desc[1024];
+    char desc[2048];
     int len = snprintf(desc, sizeof desc, "%s%s", menu_text(grp.desc), menu_text(UI_CHEATS_GROUP_NOTE));
     CheatRow c = cheats_row(gr.rows[g][cur ? cur - 1 : 0]);   // the cheat behind the choice (Off: the first)
     if (cur && len > 0 && len < (int)sizeof desc)   // by its name in the cheat list, which can say more
         len += snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_GROUP_NOW), c.name);
     UiTextId note = cheat_note(c);   // the chest note, also while Off: both chest cheats have it
     if (note != UI_TEXT_COUNT && len > 0 && len < (int)sizeof desc)
-        snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
+        len += snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
+    // Cheats outside the group on the same code (a mod's copy of one of them): a pick here switches them off, and
+    // switching one of them on leaves this row at Off (cheats_set), so the row says why.
+    char clash[1024];
+    if (cheat_clash_list(gr.rows[g], size, clash, sizeof clash) && len > 0 && len < (int)sizeof desc)
+        snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_GROUP_CLASH), clash);
     char id[32];
     snprintf(id, sizeof id, "##cheatgroup%d", g);
     int nv = opt_choice_text(id, grp.label, desc, names, size + 1, cur);
@@ -1344,7 +1363,7 @@ static void tab_cheats(float scale) {
             if (gr.rows[g][0] == i) cheat_group_row(g, gr);
             continue;
         }
-        char id[32], desc[1024];
+        char id[32], desc[2048];
         snprintf(id, sizeof id, "##cheat%d", i);
         int builtin = !strcmp(c.source, CHEATS_BUILTIN);
         bool runs = c.state == CHEAT_OK || c.state == CHEAT_PATCHED;
@@ -1365,8 +1384,8 @@ static void tab_cheats(float scale) {
         UiTextId note = cheat_note(c);
         if (note != UI_TEXT_COUNT && len > 0 && len < (int)sizeof desc)
             len += snprintf(desc + len, sizeof desc - len, "%s", menu_text(note));
-        char clash[512];   // the cheats it is one choice with: switching it on switches them off (cheats_set)
-        if (runs && cheats_clash_names(i, clash, sizeof clash) && len > 0 && len < (int)sizeof desc)
+        char clash[1024];   // the cheats it is one choice with: switching it on switches them off (cheats_set)
+        if (runs && cheat_clash_list(&i, 1, clash, sizeof clash) && len > 0 && len < (int)sizeof desc)
             snprintf(desc + len, sizeof desc - len, menu_text(UI_CHEATS_CLASH_NOTE), clash);
         if (c.state == CHEAT_WRITES_CODE || c.state == CHEAT_UNSUPPORTED) opt_disable_next(UI_CHEATS_NOTE_CODE);
         else if (c.state == CHEAT_NOT_BUILT) opt_disable_next(UI_CHEATS_NOTE_SETUP);

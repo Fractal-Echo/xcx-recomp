@@ -120,6 +120,9 @@ static const char *const text_en[UI_TEXT_COUNT] = {
                              "the game rolled for it, so key items still drop.",
     [UI_CHEATS_CLASH_NOTE] = "\n\nOnly one of this cheat and %s can be on: they change the same game code, so the others "
                              "would do nothing. Switching this one on switches them off.",
+    [UI_CHEATS_CLASH_MORE] = ", and %d more",
+    [UI_CHEATS_GROUP_CLASH] = "\n\nOther cheats change the same game code: %s. Picking a value here switches them off, "
+                              "and switching one of them on sets this row to Off.",
     [UI_CHEATS_GROUP_NOTE] = "\n\nThese cheats change the same game code, so only one of them can act: pick one, or Off "
                              "for none. The choice applies at once and stays after a restart.",
     [UI_CHEATS_GROUP_NOW] = "\n\nCheat on: %s",
@@ -660,6 +663,9 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
                              "цвет, который выпал в игре, поэтому ключевые предметы по-прежнему выпадают.",
     [UI_CHEATS_CLASH_NOTE] = "\n\nВключён может быть только один из этого чита и %s: они меняют один и тот же код "
                              "игры, и остальные ничего бы не делали. Включение этого чита выключает их.",
+    [UI_CHEATS_CLASH_MORE] = " и ещё %d",
+    [UI_CHEATS_GROUP_CLASH] = "\n\nТот же код игры меняют и другие читы: %s. Выбор значения здесь выключает их, а "
+                              "включение одного из них ставит здесь «Выкл.».",
     [UI_CHEATS_GROUP_NOTE] = "\n\nЭти читы меняют один и тот же код игры, поэтому действовать может только один: "
                              "выберите один или «Выкл.», чтобы отключить все. Выбор действует сразу и сохраняется "
                              "после перезапуска.",
@@ -1691,9 +1697,11 @@ static const char *const text_zh_hans[UI_TEXT_COUNT] = {
     [UI_CHEATS_LIST_BUILTIN] = "内置金手指（%d）",
     [UI_CHEATS_LIST_FILES] = "金手指文件（%d）",
     [UI_CHEATS_CHEST_NOTE] = "\n\n装有任务关键物品的宝箱（例如任务需要的门钥匙）会保留游戏为它生成的颜色，因此关键物品仍会掉落。",
-    [UI_CHEATS_CLASH_NOTE] = "\n\n此作弊与%s只能开启其中一个：它们修改同一段游戏代码，其余的不会生效。开启此项会将它们关闭。",
-    [UI_CHEATS_GROUP_NOTE] = "\n\n这些作弊修改同一段游戏代码，因此只能有一个生效：选择其一，或选择“关”全部关闭。切换立即生效，重启后仍保持。",
-    [UI_CHEATS_GROUP_NOW] = "\n\n已开启的作弊：%s",
+    [UI_CHEATS_CLASH_NOTE] = "\n\n此金手指与%s只能开启其中一个：它们修改同一段游戏代码，其余的不会生效。开启此项会将它们关闭。",
+    [UI_CHEATS_CLASH_MORE] = "，以及另外%d个",
+    [UI_CHEATS_GROUP_CLASH] = "\n\n其他金手指也修改同一段游戏代码：%s。在此选择一项会将它们关闭；开启其中任意一个时，此项会变为“关”。",
+    [UI_CHEATS_GROUP_NOTE] = "\n\n这些金手指修改同一段游戏代码，因此只能有一个生效：选择其一，或选择“关”全部关闭。切换立即生效，重启后仍保持。",
+    [UI_CHEATS_GROUP_NOW] = "\n\n已开启的金手指：%s",
     [UI_CHEATS_GROUP_SPEED] = "移动速度变为这个倍数。",
     [UI_CHEATS_GROUP_SOUL_VOICE] = "延长回应灵魂之声（Soul Voice）提示的时间。",
     [UI_CHEATS_GROUP_AFFINITY] = "每次好感度上升时，上升这个数值。",

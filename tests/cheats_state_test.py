@@ -74,15 +74,56 @@ class CheatsState(unittest.TestCase):
     def test_bom_with_crlf_and_comments(self):
         self.assertEqual(self.lines(BOM + b'# kept by hand\r\nBuilt-in\tA\r\nmod\tB\r\n'), ['Built-in|A', 'mod|B'])
 
-    def clash(self, enabled, *steps):
-        """The "on" and "clashes" lines of the check's clash mode, then the cheats-enabled.txt it left."""
+    def clash(self, enabled, *steps, kinds=('on', 'clashes ')):
+        """The lines of the check's clash mode that start with one of kinds ("on" and "clashes " unless asked for
+        "all ", "sets" or "cut "), then the cheats-enabled.txt it left."""
         with tempfile.TemporaryDirectory() as mods:
             (Path(mods) / 'cheats-enabled.txt').write_bytes(enabled)
             r = subprocess.run([str(self.exe), mods, 'clash', *steps], capture_output=True, text=True, timeout=60)
             left = (Path(mods) / 'cheats-enabled.txt').read_text(encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        out = [line for line in r.stdout.splitlines() if line.startswith(('on', 'clashes '))]
+        out = [line for line in r.stdout.splitlines() if line.startswith(kinds)]
         return out, sorted(line for line in left.splitlines() if line and not line.startswith('#'))
+
+    def test_clash_at_load_a_chain_whose_middle_loses(self):
+        # F-G and G-H clash, F-H do not: F wins over G, and G, off now, wins over nothing, so H stays on with F. A cheat
+        # is on or off as a whole, so G's patch set is off too
+        out, left = self.clash(b'test\tH\ntest\tG\ntest\tF\n', kinds=('on', 'sets'))
+        self.assertEqual(out, ['on F H', 'sets F H'])
+        self.assertEqual(left, ['test\tF', 'test\tH'])
+
+    def test_clash_patch_sets_follow_the_cheats(self):
+        # the patch sets themselves, not just the flags: at load, after a switch in the same source, and after a switch
+        # in another source, whose clash_off must switch the first source's sets as well
+        out, _ = self.clash(b'test\tA\ntest\tB\ntest\tD\n', '+C', '-D', kinds=('sets',))
+        self.assertEqual(out, ['sets A D', 'sets C D', 'sets C'])
+        out, left = self.clash(b'test\tH\n', '+mod:Y', '+H', kinds=('all', 'sets'))
+        self.assertEqual(out, ['all H', 'sets H', 'all mod:Y', 'sets mod:Y', 'all H', 'sets H'])
+        self.assertEqual(left, ['test\tH'])
+
+    def test_clash_across_sources_at_load(self):
+        # the built-in list comes before the mod folders in the patch file, so its cheat stays on
+        out, left = self.clash(b'mod\tY\ntest\tH\n', kinds=('all', 'sets'))
+        self.assertEqual(out, ['all H', 'sets H'])
+        self.assertEqual(left, ['test\tH'])
+
+    def test_clashing_cheats_with_one_name_keep_their_own_lines(self):
+        # mod's two cheats named X: the second one's line is "X#2", so switching one off never takes the other's line
+        out, left = self.clash(b'mod\tX\n', '+mod:X#2', kinds=('all', 'sets'))
+        self.assertEqual(out, ['all mod:X', 'sets mod:X', 'all mod:X#2', 'sets mod:X#2'])
+        self.assertEqual(left, ['mod\tX#2'])
+        out, left = self.clash(b'mod\tX#2\n', kinds=('all',))   # the next start keeps the pick
+        self.assertEqual(out, ['all mod:X#2'])
+        out, left = self.clash(b'mod\tX\nmod\tX#2\n', kinds=('all',))   # both on: the first one stays, by its line
+        self.assertEqual(out, ['all mod:X'])
+        self.assertEqual(left, ['mod\tX'])
+
+    def test_clash_names_across_sources_and_cut(self):
+        out, _ = self.clash(b'', '?H', '?mod:Y', '?G')
+        self.assertEqual(out, ['on', 'clashes 2 G, mod: Y', 'clashes 1 test: H', 'clashes 2 F, H'])
+        # into 5 bytes: "B, C" fits and E does not, so the menu can add "and 1 more"
+        out, _ = self.clash(b'', '%A', kinds=('cut ',))
+        self.assertEqual(out, ['cut 3 2 B, C'])
 
     def test_clash_at_load_keeps_what_runs_today(self):
         # Damage Dealt x4 (A) and One-Hit Kill (B) both in the list: A comes first in the patch file and runs today, so
