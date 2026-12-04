@@ -94,11 +94,10 @@ is not looked for and the game runs as without this feature. Read once a boot.
 ## How it works
 
 The code generator (`recomp/regions.py`) adds hooks to the 2.0.0 build's main module, each site checked against the
-instruction it expects when the code is generated; `runtime/regions.c` answers them. Which regions are the mods' own
-is decided once a boot, when the game's data is loaded and the segment manager is made or the field objects get their
-first region, whichever comes first: a table lookup by name for
-ids 0-23 without a game table and for every id 24-255. From then on the hooks only read that decision; with no mod
-region every hook returns what the game had.
+instruction it expects when the code is generated; `runtime/regions.c` answers them. Which regions are the mods' own is
+decided once a boot, when the game's data is loaded and the segment manager is made or the field objects get their first
+region, whichever comes first: a table lookup by name for ids 0-23 without a game table and for every id 24-255. From
+then on the hooks only read that decision; with no mod region every hook returns what the game had.
 
 - The segment manager's init asks a fixed switch for each region's hexagon table; for a mod region the hook supplies
   `SEG_TerminalZone<id>`. The manager is allocated bigger when there are far regions, with one slot each after the
@@ -121,9 +120,9 @@ region every hook returns what the game had.
 
 ## Cost
 
-- No mod region: one table lookup per possible id (about 245) once a boot (see How it works), about
-  0.05 ms in all on a desktop CPU; every hook is a comparison that returns the game's value. With `region_tables = 0`
-  not even the lookups run.
+- No mod region: one table lookup per possible id (about 245) once a boot (see How it works), about 0.05 ms in all on a
+  desktop CPU; every hook is a comparison that returns the game's value. With `region_tables = 0` not even the lookups
+  run.
 - With mod regions: the panels and the Segments tab do the game's own work for each extra region. The segment manager
   is 0x2510 bytes bigger per far region, plus one slot it skips (the 25th would overlap its own fields).
 - Region sets: one more table lookup per mod region once a boot, 1620 bytes per set, and four checks for a mod's file
