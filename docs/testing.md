@@ -32,12 +32,19 @@ test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
 | `XCX_HIDE_UI=1` | Skip the game's UI draws (HUD, minimap, prompts) and the plan's box, for clean pictures. |
 | `XCX_TIME_OF_DAY=HH:MM` | Set the game's clock (forward only: an earlier time is the next day's, as the game's own Change Time does). It is set once the clock can be used (the save loaded, the clock running and read as one: the same check as the Game tab's Day length), and only while the game's clock update runs (not on the title screen or during a load). `XCX_TIME_OF_DAY_AT=<s>` picks the moment on the run's clock, which starts at the first presented frame, the title screen included (default 2: as soon as the clock can be used), `XCX_TIME_OF_DAY_THEN=HH:MM@<s>,...` adds up to 8 jumps on the same clock (any order: the one due earliest is set first), `XCX_TIME_OF_DAY_LOG=<s>` logs the clock every that many seconds (from 0.5). Each set is logged once it holds (`tod: set 06:10 -> 18:30: clock reads 18:30`); one the game undoes is written again for up to 10 s, then logged `MISSED`. A save made afterwards keeps the new time: run on a copy of the profile. Game build 2.0.0 only; a clock the Game tab's Day length gives up on drops the sets still asked for (logged). |
 | `XCX_WEATHER=<row>\|clear\|game` | Every weather roll the game makes applies that row (1..64) of the continent's weather table instead (`clear`: row 1, clear in Primordia; `game`: the game's own). Each row the table accepts is logged (`weather: applied row 1 (the game asked for row 4)`; the same row again within 5 s is counted). A roll the game's table checks skip (no table yet, or a row outside it, such as a pinned row the continent's table lacks) is never accepted: every 5 s the log says how many rolls were asked for and how many accepted, when fewer were accepted. One path in the game applies weather without the rolls (not traced): it is neither pinned nor logged. Game build 2.0.0 only (another build logs that it has no weather patch). |
+| `XCX_RENDER_LIST_WATCH=1` | The slot flip does not wait for the render job; the flips that meet a running job, and lists that close in another slot than they opened in, are logged ([architecture.md](architecture.md), "Threads and cores"). |
+| `XCX_RENDER_LIST_DELAY_MS=<ms>` | Once the render thread has flipped, the first five closes of a command list on another thread wait this long (at most 1500). With `XCX_RENDER_LIST_WATCH=1` it brings out the start-up crash the flip's wait prevents. |
 
 The menu's older test switches (`XCX_MENU_TEST`, `XCX_MENU_TEST_SET`, `XCX_BUG_REPORT_TEST`, `XCX_SWKBD_TEST`) and the
 input script (`XCX_INPUT_SCRIPT`, [controls.md](controls.md#scripted-input)) work as before and do not turn the test
 hooks on. With `XCX_FAKE_PAD`, an input script's stick lines move the virtual gamepad's raw sticks, so they pass
 through the stick deadzone and calibration like a controller's. `tools/input/load_save_fast.txt` gets from the title
 into the first save as fast as the title allows (a press `every` few ticks `until world`).
+
+`XCX_HIDE_UI` (and a plan's `hideui on`) skips the draws into the presented window image, the game's interface, except
+the frame's first one when it brings the 3D scene in: the game's FXAA and scaling, or at `render_scale` 100 a
+full-screen copy. Both are recognized by their programs (game version 2.0.0). On another version the hidden picture is
+black, unless DLSS writes the window image (DLSS on, `render_scale` not 100, no supersampling).
 
 ## Test plans
 
@@ -85,24 +92,41 @@ and the input script after 900 s.
 
 ## Running a test
 
-Run on a copy of a profile, never the real one, with its own `XCX_INI` and `XCX_MENU_TEST_DIR`, for example on
-Windows:
+`tools/run_game.py` runs a plan on a copy of a profile (never the real one), with the virtual gamepad, a settings
+file of the run's own and a run folder for the log and the pictures, then checks the log. The same command works on
+Windows and Linux:
 
 ```
-set XCX_INI=C:\tests\stick\xcx.ini
-set XCX_FAKE_PAD=1
-set XCX_INPUT_SCRIPT=tools\input\load_save_fast.txt
-set XCX_MENU_TEST_CAL=C:\tests\stick\plan.txt
-set XCX_MENU_TEST_DIR=C:\tests\stick\out
-xcx.exe --profile C:\tests\stick\profile
+python tools/run_game.py build/upd --plan tools/input/plans/stick_probe.txt --fast-title --expect "probe rest: pad 1 raw 0,0,0,0 shaped 0,0,0,0" --reject "plan line not understood"
 ```
 
-and on Linux:
+| Option | Does |
+|---|---|
+| `--plan <file>` | The plan. The run ends after its last line, so `--seconds` is not needed; with `--seconds` as well, the run also ends at that game time. |
+| `--tag <name>` | Names the run folder and the profile copy (`<build>/prof-<tag>`, deleted after the run). Default: the plan's file name without `.txt`. Letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit. A second run with the same tag on the same build, or the same run folder, is refused while the first runs. The runner keeps that lock in one small `run-<hash>.lock` file in `build/run-slots` per tag and run folder used; the files are harmless and can be deleted when no run is going. |
+| `--out <dir>` | The run folder (default `build/test-runs/<tag>`): `xcx.log`, `plan.txt`, `xcx.ini`, `input.txt` (the input script), the pictures. Emptied first; a folder that is not empty and was not made by `run_game.py` is refused. `--log <file>` puts the log elsewhere. |
+| `--fast-title`, `--script <file>` | The input script that gets from the title into the save: `tools/input/load_save_fast.txt` (as fast as the title allows), or another one. Default `tools/input/load_save.txt` (fixed times). |
+| `--save <backup>`, `--profile <dir>` | A folder of `build/save-backup` to swap into the profile copy, and the profile to copy (default `build/profile`). |
+| `--ini <file>` | The run's settings (default: a copy of the build's `xcx.ini`, or an empty one). The run writes only its copy. Test keys in it do nothing: they come from the environment (`--env`). |
+| `--expect <regex>`, `--reject <regex>` | Log lines that must, or must not, appear (repeatable). Each prints ok or FAIL with the line it matched. |
+| `--env KEY=VALUE` | More settings for the run, in its environment (repeatable): the way to give it test keys. |
+| `--timeout <s>` | Stop a run that never ends: default 1200 s with `--plan` (longer than one of the plan's own 900 s waits, so the game's line saying what it waited for usually comes first), none without. |
+| `--real-pad` | No virtual gamepad: the controllers, keyboard and mouse reach the run. |
+| `--mods` | Load the build's mod packages (`<build>/mods`, `XCX_MOD_DIR`). Without it the run gets an empty mod package folder, so the result does not depend on which packages are installed. Game-file mods already in the build's romfs index still apply. A run with `--seconds` or `--shot` loads no mod packages either way. |
+| `--show` | On Windows, open the window on top; by default it opens behind the other windows. On Linux it always opens in front. |
 
-```
-XCX_INI=~/tests/stick/xcx.ini XCX_FAKE_PAD=1 XCX_INPUT_SCRIPT=tools/input/load_save_fast.txt \
-XCX_MENU_TEST_CAL=~/tests/stick/plan.txt XCX_MENU_TEST_DIR=~/tests/stick/out ./xcx --profile ~/tests/stick/profile
-```
+The exit code is 124 when `--timeout` stopped the run, else the game's own when it is not 0 (on Linux, a game ended
+by signal n gives 128 + n, as in the shell), else 1 when a check failed, else 0. `--ini`, `--out`, `--real-pad` and
+`--mods` work only with `--plan`; without it the runner starts a `--seconds` run as before (no input but the script).
+
+To run without the runner (under a debugger, say), set what it sets: `XCX_MENU_TEST_CAL` (the plan),
+`XCX_MENU_TEST_DIR` (the run folder), `XCX_INI` (the run's settings), `XCX_FAKE_PAD=1`, `XCX_INPUT_SCRIPT`,
+`XCX_ASSUME_FOCUS=1`, `XCX_BACKGROUND_WINDOW=1` and `XCX_MOD_DIR` (an empty folder), with `XCX_INPUT` unset, then start
+`xcx.exe --profile <a profile copy>` (`./xcx` on Linux) in the build folder.
+
+`tools/input/plans/` has two to start from, each with its command line at the top: `menu_tour.txt` (each tab of the
+menu pictured, all but Cheats, which shows only with cheats on) and `stick_probe.txt` (the virtual gamepad's sticks
+through the deadzone).
 
 ## Cost when off
 
