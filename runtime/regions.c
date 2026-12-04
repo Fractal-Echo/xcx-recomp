@@ -134,6 +134,13 @@ static uint32_t region_slot_of(uint32_t id) {
     return id < 256 && far_vslot[id] ? far_vslot[id] : id;
 }
 
+// Region id (not slot number) -> whether it is a mod region: its slot got a mod hex table at the world load. An id of
+// 24 or more without a far slot is none, even where region_slot_of hands it back and a far region's slot has that
+// number.
+static int is_mod_region(uint32_t id) {
+    return id < REGION_SLOTS ? is_mod(id) : id < 256 && far_vslot[id] && is_mod(far_vslot[id]);
+}
+
 static int table_exists(Cpu *c, const char *base, uint32_t id) {
     char name[40];
     snprintf(name, sizeof name, "%s%u", base, id);
@@ -1211,7 +1218,7 @@ int region_mi_row(Cpu *c) {
 // ---- Enemy Index filter ----
 // The Enemy Index's filter (X, then the funnel) has a "Region Found" section of six checkboxes: the five continents and
 // Other, which matches any zone that isn't a continent, so a mod region's enemies list under Other. Each mod region (one
-// whose slot got a mod hex table at the world load, is_mod, as for the panels) that has a BTL_EnBookZone
+// whose slot got a mod hex table at the world load, is_mod_region, as for the panels) that has a BTL_EnBookZone
 // row of its own (ZoneID = the region; not 0, not a continent, not 20) gets a checkbox labeled with the region's name
 // (FLD_FieldNameList, as the enemy's info line "Region Found"), before Other, and Other no longer takes its enemies. A
 // zone with a BTL_EnBookZone row but no hexagons is not a mod region and stays under Other, so without mod regions the
@@ -1258,7 +1265,7 @@ static void book_setup(Cpu *c, uint64_t sp, uint64_t list) {
     uint32_t rows = LD32(t + 0xc), first = LD32(t + 0x10);   // as the game's cell read finds them
     for (uint32_t r = 0; r < rows; r++) {
         uint32_t zone = (uint32_t)call_inside(c, sp, BOOK_CELL, 3, t, BOOK_ZONE_NAME, (uint64_t)(first + r)) & 0xffff;
-        if (book_zone_ok(zone) && is_mod(region_slot_of(zone))) want[zone] = 1;
+        if (book_zone_ok(zone) && is_mod_region(zone)) want[zone] = 1;
     }
     int n = 0;
     for (int z = 0; z < 256; z++)
