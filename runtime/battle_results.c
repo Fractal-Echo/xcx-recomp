@@ -8,12 +8,13 @@
 // Step 9's case (main+0x6941c) stores 10, calls an empty function and runs on into step 10's case (main+0x6947c),
 // which stores 11 and asks for the window through the listeners' slot +0x50 (main+0x69838) in the same call, so 10 is
 // never seen from outside. Step 8 waits until two menu pieces show no more notice: the Art / Skill Acquired notices
-// (asked through main+0x92ddb0) and the Rank Up banner (main+0x92e1b0). The hooks (recomp/battle_results.py) answer those two questions themselves, "yes" until DELAY_US after the
-// battle's end began and "no" from then on, and skip the updates of those two pieces from the battle's end until the
-// window is closed, so none starts that the window would then cover. They keep their queue and go on after it. A notice
-// already on screen then is not saved: what shows it goes on without the update, which moves it with its character and
-// frees it when it is done. The name cards (the EXP gained, Class Rank Up) are left alone: they play as in the game,
-// and what is not done when the window opens plays under it.
+// (asked through main+0x92ddb0) and the Rank Up banner (main+0x92e1b0). The hooks (recomp/battle_results.py) answer
+// those two questions themselves, "yes" until DELAY_US after the battle's end began and "no" from then on, and skip the
+// updates of those two pieces from the battle's end until the window is closed, so none starts that the window would
+// then cover. They keep their queue and go on after it. A notice already on screen then is not saved: what shows it
+// goes on without the update, which moves it with its character and frees it when it is done. The name cards (the EXP
+// gained, Class Rank Up) are left alone: they play as in the game, and what is not done when the window opens plays
+// under it.
 // What the notices announce is given by the game, not by the notice.
 //
 // A fight that left no spoils has no window and is the game's own throughout. Whether this fight left spoils is the
@@ -53,8 +54,8 @@ void rt_battle_results_update(void) {
         if (!m) return;
         base = m->base;
     }
-    // A hook already past its look at on can store these after a switch to Original, so this is every present's. Off, the
-    // hooks look at nothing, so what they last saw is forgotten and Streamlined starts again without it.
+    // A hook already past its look at on can store these after a switch to Original, so this is every present's. Off,
+    // the hooks look at nothing, so what they last saw is forgotten and Streamlined starts again without it.
     if (!__atomic_load_n(&on, __ATOMIC_RELAXED)) {
         __atomic_store_n(&end_us, 0, __ATOMIC_RELAXED);
         __atomic_store_n(&spoils, 0, __ATOMIC_RELAXED);
@@ -70,7 +71,8 @@ void rt_battle_results_update(void) {
 }
 
 // The rest runs in the hooks, on the game's threads. Which ones was not traced and does not matter: all they share is
-// end_us, and two hooks that start, or clear and start, the second at the same moment differ by a frame at most.
+// end_us, spoils and idle_groups. Two hooks that start, or clear and start, the second at the same moment differ by a
+// frame at most; idle_groups is only written at step 0 and spoils only set from it, both from the same count.
 
 // 1 = a battle's end that left spoils. The banner and the notices exist all through a fight and outside one, so a hook
 // here sees step 0 between fights (the count to compare with) and step 1 or 0 before the next battle's end (which

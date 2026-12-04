@@ -95,8 +95,8 @@ int main(void) {
     ms = run_end(16667, 3);
     CHECK(ms >= 1000 && ms < 1100, "second fight in a row: %.0f ms", ms);
 
-    // spoils nobody took stay counted after step 0: a fight that adds none is the game's own, one that adds some is held
-    // until its window is closed, even when the count falls to 0 before step 0 does
+    // spoils nobody took stay counted after step 0: a fight that adds none is the game's own, one that adds some is
+    // held until its window is closed, even when the count falls to 0 before step 0 does
     set_step(0), set_spoils(5), frame(16667);
     set_step(1), frame(16667);
     for (uint32_t s = 2; s <= 8; s++) set_step(s), frame(16667);
