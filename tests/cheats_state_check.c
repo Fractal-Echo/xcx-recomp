@@ -7,10 +7,10 @@
 // nothing, and F-G and G-H clash while F-H do not (a chain whose middle cheat loses). Source "mod" has two cheats named
 // X that clash with each other, and Y, which clashes with test's H (tools/cheats.py clashes). The cheats-enabled.txt
 // in the folder says which are on at load; then the steps given after "clash" run in order: "+<name>" switches a
-// cheat on, "-<name>" off, "?<name>" prints its clashes ("%<name>": into a 5-byte buffer, with how many fit), where a
-// name is "A" for test's cheats and "mod:X", "mod:X#2" for mod's. Prints "on <test's names>" after the load and after
-// each step, then "all <every cheat on>" and "sets <every cheat whose patch set is switched on>", as rt_patch_switch
-// was last called for it.
+// cheat on, "-<name>" off, "?<name>" prints its clashes ("?A,B" those of several rows, as a group row asks;
+// "%<name>": into a 5-byte buffer, with how many fit), where a name is "A" for test's cheats and "mod:X", "mod:X#2"
+// for mod's. Prints "on <test's names>" after the load and after each step, then "all <every cheat on>" and
+// "sets <every cheat whose patch set is switched on>", as rt_patch_switch was last called for it.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,15 +117,21 @@ static int clash_main(int argc, char **argv) {
     loaded();
     print_on();
     for (int a = 3; a < argc; a++) {
-        int row = -1, at = 0;
-        char name[64];
-        for (int i = 0; i < nsources; i++)
-            for (int k = 0; k < sources[i].cheats.count; k++, at++)
-                if (label(i, k, name, sizeof name), !strcmp(name, argv[a] + 1)) row = at;
-        if (row < 0) return 3;
+        int rows[4], nrows = 0;   // "?A,B": the clashes of several rows at once, as a group row asks
+        char want[64], name[64];
+        snprintf(want, sizeof want, "%s", argv[a] + 1);
+        for (char *w = strtok(want, ","); w && nrows < 4; w = strtok(NULL, ",")) {
+            int at = 0, row = -1;
+            for (int i = 0; i < nsources; i++)
+                for (int k = 0; k < sources[i].cheats.count; k++, at++)
+                    if (label(i, k, name, sizeof name), !strcmp(name, w)) row = at;
+            if (row < 0) return 3;
+            rows[nrows++] = row;
+        }
+        int row = rows[0];
         if (argv[a][0] == '?' || argv[a][0] == '%') {   // '%': into 5 bytes, so the list is cut
             char names[256];
-            int shown = 0, n = cheats_clash_names(&row, 1, names, argv[a][0] == '%' ? 5 : sizeof names, &shown);
+            int shown = 0, n = cheats_clash_names(rows, nrows, names, argv[a][0] == '%' ? 5 : sizeof names, &shown);
             if (argv[a][0] == '%') printf("cut %d %d %s\n", n, shown, names);
             else printf("clashes %d %s\n", n, names);
             continue;

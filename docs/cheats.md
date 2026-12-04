@@ -113,8 +113,9 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
   whole, as the menu shows it, so one that changes more code than it shares stops acting there too: a cheat that acts
   in part is neither of the two. Of the built-in pairs, only Enemy Stats x3 changes code that x0.5 and x2 leave as
   the game has it: the low half of the stat multiplier. With x3 and one of them on, the game ran that one's multiplier
-  0.4% too high; now it runs it exactly. Every other pair acts as before. A group row also names the cheats of other
-  files on its code. Button cheats aren't counted: they act only while their buttons are held.
+  0.4% too high; now it runs it exactly. Every other pair acts as before. A group row also names the cheats outside
+  the group on its code (a mod's copy of one of them, say). Button cheats aren't counted: they act only while their
+  buttons are held.
 - The setup lists what it built in `build-cache/cheats.status` next to `xcx.exe`.
 
 The 1.0.2 cheats work on 2.0.0: their addresses are the same. Rename the file to `EC4ED46BBC4A9EBB.txt`.

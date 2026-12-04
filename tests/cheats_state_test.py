@@ -121,6 +121,9 @@ class CheatsState(unittest.TestCase):
     def test_clash_names_across_sources_and_cut(self):
         out, _ = self.clash(b'', '?H', '?mod:Y', '?G')
         self.assertEqual(out, ['on', 'clashes 2 G, mod: Y', 'clashes 1 test: H', 'clashes 2 F, H'])
+        # several rows, as a group row asks: the rows themselves are left out, and C, a clash of both, comes once
+        out, _ = self.clash(b'', '?A,B', '?F,G,H')
+        self.assertEqual(out, ['on', 'clashes 2 C, E', 'clashes 1 mod: Y'])
         # into 5 bytes: "B, C" fits and E does not, so the menu can add "and 1 more"
         out, _ = self.clash(b'', '%A', kinds=('cut ',))
         self.assertEqual(out, ['cut 3 2 B, C'])

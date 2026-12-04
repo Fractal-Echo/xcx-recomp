@@ -1266,8 +1266,10 @@ static int cheat_clash_list(const int *rows, int nrows, char *out, size_t cap) {
     char more[96];
     snprintf(more, sizeof more, menu_text(UI_CHEATS_CLASH_MORE), 999);   // room for the ending, kept free below
     size_t keep = cap > strlen(more) + 1 ? cap - strlen(more) : 0;
+    if (cap) out[0] = 0;
     int shown = 0, n = cheats_clash_names(rows, nrows, out, keep, &shown);
-    if (n > shown && shown) {
+    if (n && !shown) return 0;   // not even one name fits (a name of about 1000 bytes): no note rather than an empty one
+    if (n > shown) {
         size_t len = strlen(out);
         snprintf(out + len, cap - len, menu_text(UI_CHEATS_CLASH_MORE), n - shown);
     }

@@ -42,8 +42,9 @@ static int g_rows, g_cursor_row;
 static ImGuiID g_cursor_id, g_cursor_last;
 
 // The description pane: this frame's hovered and selected rows, the page's first row, and the last one shown.
-// 1024 bytes: the longest Russian descriptions are over 500, and a cut value or label is added under them whole
-struct Desc { char text[1024]; };
+// 4096 bytes: a cheat's description names every cheat it is one choice with (each weather cheat's names the other
+// seven, about 1300 bytes in Russian), and a cut value or label is added under it whole
+struct Desc { char text[4096]; };
 static Desc g_hover, g_focus, g_first, g_shown;
 
 // disabled: the note of a row opt_disable_next greyed out, else NULL.
