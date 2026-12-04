@@ -102,6 +102,15 @@ static int lagp_ok(const Buf *b) {
            rd32(b, 0x18) < b->n && rd32(b, 0x3c) < b->n;
 }
 
+// L over the n bytes at data (cap n: the buffer holds that much), its two sections found; 0 when it isn't a layout.
+static int lagp_open(Lagp *L, uint8_t *data, size_t n) {
+    *L = (Lagp){{data, n, n, 0}, 0, 0};
+    if (!lagp_ok(&L->b)) return 0;
+    L->u4 = rd32(&L->b, 0x18);
+    L->u13 = rd32(&L->b, 0x3c);
+    return 1;
+}
+
 // How many keys (8 bytes each) the array at a placement node's field `at` holds (2 = position, 3 = scale). The one
 // rule for every key array read here: an array this code appended has the count it recorded (recorded, nonzero);
 // any other runs up to the node's next array (a node's arrays lie in order), and a node's last array holds one key.
@@ -197,10 +206,8 @@ static int row_number(const char *name) {
 
 // Rows (mc_List components) a layout has; -1 when it isn't a layout this reads.
 int region_layout_rows(const uint8_t *data, size_t n) {
-    Lagp L = {{(uint8_t *)data, n, n, 0}, 0, 0};
-    if (!lagp_ok(&L.b)) return -1;
-    L.u4 = rd32(&L.b, 0x18);
-    L.u13 = rd32(&L.b, 0x3c);
+    Lagp L;
+    if (!lagp_open(&L, (uint8_t *)data, n)) return -1;
     Comp *c = malloc(MAXC * sizeof *c);
     if (!c) return -1;
     int nc = comps_of(&L, c), rows = 0;
@@ -211,15 +218,14 @@ int region_layout_rows(const uint8_t *data, size_t n) {
 
 // Region Intel's divider lines: rect_LineNN rects in mc_Top's rect table.
 int region_layout_lines(const uint8_t *data, size_t n) {
-    Lagp L = {{(uint8_t *)data, n, n, 0}, 0, 0};
-    if (!lagp_ok(&L.b)) return -1;
-    L.u4 = rd32(&L.b, 0x18);
-    L.u13 = rd32(&L.b, 0x3c);
+    Lagp L;
+    if (!lagp_open(&L, (uint8_t *)data, n)) return -1;
     Comp *c = malloc(MAXC * sizeof *c);
     Rect *r = malloc(MAXC * sizeof *r);
     int lines = -1;
     if (c && r) {
-        int nc = comps_of(&L, c), ti = nc < 0 ? -1 : find_comp(&L, c, nc, "mc_Top"), nr = ti < 0 ? -1 : rects_of(&L, &c[ti], r);
+        int nc = comps_of(&L, c), top_i = nc < 0 ? -1 : find_comp(&L, c, nc, "mc_Top"),
+            nr = top_i < 0 ? -1 : rects_of(&L, &c[top_i], r);
         if (nr >= 0) {
             lines = 0;
             for (int i = 0; i < nr; i++) lines += !strncmp(cstr(&L.b, L.u13 + r[i].name), "rect_Line", 9);
@@ -230,15 +236,17 @@ int region_layout_lines(const uint8_t *data, size_t n) {
     return lines;
 }
 
+// add_row's tables, on the heap: the lookup that makes a layout runs on a guest thread, whose stack may be small.
 typedef struct {
-    Comp c[MAXC];
+    Comp c[MAXC], made[MAXC];
     Display top, kid;
     uint32_t fr[MAXC][2], fk[MAXC][2];
     Rect r[MAXC];
     uint8_t nodes[MAXC + 4][64];
     uint16_t keys[MAXC + 4];
-    uint32_t ti[MAXC + 2][8];
-    uint16_t idx[MAXC + 2];
+    uint32_t tree[MAXC + 2][8];
+    uint16_t idx[MAXC + 2], old_idx[MAXC + 2];
+    int kids[MAXC], node_of[MAXC];
 } Work;
 
 // One more row (see the top of the file); 0 when the layout doesn't have the expected shape. A row can fail after it
@@ -256,17 +264,14 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
     if (!display_of(L, &top, &W->top)) return 0;
     int nf = frames_of(L, &top, W->fr), nr = rects_of(L, &top, W->r);
     if (nf < 0 || nr < 0 || nf != W->top.n) return 0;
-    // the rows by number (names sort as numbers: two digits), the last two
+    // the rows (names sort as numbers: two digits); last, prev, third = the rows with the three highest numbers (the
+    // first component of that name)
     int last, prev, third, nrows = 0, lastn;
-    for (int i = 0; i < nc; i++) {
-        int v = row_number(comp_name(L, &W->c[i]));
-        if (v > 0) nrows++;
-    }
-    if (nrows < 2) return 0;
-    {   // last, prev, third = the rows with the three highest numbers (first component of that name)
+    {
         int best[3] = {-1, -1, -1}, bi[3] = {-1, -1, -1};
         for (int i = 0; i < nc; i++) {
             int v = row_number(comp_name(L, &W->c[i]));
+            if (v > 0) nrows++;
             if (v <= 0 || v == best[0] || v == best[1] || v == best[2]) continue;
             for (int k = 0; k < 3; k++)
                 if (v > best[k]) {
@@ -279,17 +284,17 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
         last = bi[0], prev = bi[1], third = bi[2];
         lastn = best[0];
     }
-    if (lastn >= 99) return 0;
+    if (nrows < 2 || lastn >= 99) return 0;
     char new_name[16];
     snprintf(new_name, sizeof new_name, "mc_List%02d", lastn + 1);
-    int kids[MAXC], nk = 0;
+    int *kids = W->kids, nk = 0;
     for (int i = last + 1; i < nc; i++) {
         const char *s = comp_name(L, &W->c[i]);
         if (!strncmp(s, "mc_List", 7) || !strcmp(s, "top") || !strcmp(s, "mc_Top")) break;
         kids[nk++] = i;
     }
     // component -> its placement node, from mc_Top's display items and frames (the last item naming it)
-    int node_of[MAXC];
+    int *node_of = W->node_of;
     for (int i = 0; i < MAXC; i++) node_of[i] = -1;
     for (int j = 0; j < W->top.n; j++)
         if (W->top.it[j].kind == 0 && W->top.it[j].ref < MAXC) node_of[W->top.it[j].ref] = (int)(W->fr[j][1] >> 16);
@@ -403,16 +408,16 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
         if (W->r[i].node >= count || W->r[i].w == 0 || W->r[i].h == 0) return 0;
         uint32_t f[12], nd = W->r[i].node;
         memcpy(f, W->nodes[nd], 48);
-        uint32_t ns = keys_of(W->nodes[nd], 0, 3), np = keys_of(W->nodes[nd], W->keys[nd], 2);
-        if (!f[3] || ns > 64 || np > 64 || !in_range(b, L->u4 + f[3], 8 * (size_t)ns) ||
-            !in_range(b, L->u4 + f[2], 8 * (size_t)np))
+        uint32_t nscale = keys_of(W->nodes[nd], 0, 3), npos = keys_of(W->nodes[nd], W->keys[nd], 2);
+        if (!f[3] || nscale > 64 || npos > 64 || !in_range(b, L->u4 + f[3], 8 * (size_t)nscale) ||
+            !in_range(b, L->u4 + f[2], 8 * (size_t)npos))
             return 0;
-        for (uint32_t j = 0; j < ns; j++) {
+        for (uint32_t j = 0; j < nscale; j++) {
             size_t so = L->u4 + f[3] + 8 * j;
             wrf(b, so, rdf(b, so) + widen / W->r[i].w);
             wrf(b, so + 4, rdf(b, so + 4) + fabs(grow) / W->r[i].h);
         }
-        for (uint32_t j = 0; j < np; j++) {
+        for (uint32_t j = 0; j < npos; j++) {
             size_t po = L->u4 + f[2] + 8 * j;
             wrf(b, po, rdf(b, po) + widen / 2);
             wrf(b, po + 4, rdf(b, po + 4) + grow / 2);
@@ -437,9 +442,9 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
         }
     }
     if (move_up) {   // the whole panel one row up (`top` places mc_Top)
-        int ti = -1;
-        for (int i = 0; i < nc; i++) if (!strcmp(comp_name(L, &W->c[i]), "top")) ti = i;
-        if (ti < 0 || frames_of(L, &W->c[ti], W->fk) < 1 || (W->fk[0][1] >> 16) >= count) return 0;
+        int root_i = -1;
+        for (int i = 0; i < nc; i++) if (!strcmp(comp_name(L, &W->c[i]), "top")) root_i = i;
+        if (root_i < 0 || frames_of(L, &W->c[root_i], W->fk) < 1 || (W->fk[0][1] >> 16) >= count) return 0;
         o = node_xy(L, W->nodes, W->keys, (uint32_t)(W->fk[0][1] >> 16), &k);
         if (k > 64 || !in_range(b, o, 8 * (size_t)k)) return 0;
         for (uint32_t j = 0; j < k; j++) wrf(b, o + 8 * j + 4, rdf(b, o + 8 * j + 4) - grow);
@@ -447,7 +452,7 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
 
     // clone the row and its children: a component's blocks run from its block (entry 5) to the next component's
     uint32_t hdr13[4] = {rd32(b, L->u13), rd32(b, L->u13 + 4), rd32(b, L->u13 + 8), rd32(b, L->u13 + 12)};
-    Comp made[MAXC];
+    Comp *made = W->made;
     int nmade = 0;
     for (int m = 0; m <= nk; m++) {
         int ci = m == 0 ? last : kids[m - 1];
@@ -467,8 +472,8 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
         size_t blk = append(b, NULL, end - begin, 4);
         if (b->bad) return 0;
         memmove(b->d + blk, b->d + L->u13 + begin, end - begin);
-        uint32_t d = (uint32_t)(blk - L->u13) - begin;
-        for (int f = 1; f <= 5; f++) if (e.e[f]) e.e[f] += d;
+        uint32_t moved_by = (uint32_t)(blk - L->u13) - begin;
+        for (int f = 1; f <= 5; f++) if (e.e[f]) e.e[f] += moved_by;
         if (m == 0) e.e[6] = (uint32_t)(append(b, new_name, strlen(new_name) + 1, 1) - L->u13);
         made[nmade++] = e;
     }
@@ -598,22 +603,22 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
     if (nt + 2 + (uint32_t)nk > MAXC || !in_range(b, tb0 + 32, (size_t)nt * 32) ||
         !in_range(b, ib0, ((size_t)nt + 1) * 2))
         return 0;
-    for (uint32_t j = 0; j < nt; j++) memcpy(W->ti[j], b->d + tb0 + 32 + 32 * j, 32);
-    uint16_t old_idx[MAXC + 2];
+    for (uint32_t j = 0; j < nt; j++) memcpy(W->tree[j], b->d + tb0 + 32 + 32 * j, 32);
+    uint16_t *old_idx = W->old_idx;
     for (uint32_t j = 0; j <= nt; j++) old_idx[j] = rd16(b, ib0 + 2 * j);
     if (top_i - 1 >= (int)nt) return 0;
-    uint32_t first = W->ti[top_i - 1][1], cnt = W->ti[top_i - 1][0], new_slot = first + cnt;
+    uint32_t first = W->tree[top_i - 1][1], cnt = W->tree[top_i - 1][0], new_slot = first + cnt;
     if (new_slot > nt) return 0;
-    for (uint32_t j = 0; j < nt; j++) if (W->ti[j][1] >= new_slot) W->ti[j][1]++;
-    W->ti[top_i - 1][0] += 1;
-    W->ti[top_i - 1][2] += 1 + (uint32_t)nk;
+    for (uint32_t j = 0; j < nt; j++) if (W->tree[j][1] >= new_slot) W->tree[j][1]++;
+    W->tree[top_i - 1][0] += 1;
+    W->tree[top_i - 1][2] += 1 + (uint32_t)nk;
     uint32_t kid_slot = nt + 1, ntn = nt;
     // fields 4-7 of a tree item are 0 in the rows' own items (not traced further)
     uint32_t row_item[8] = {(uint32_t)nk, kid_slot, (uint32_t)nk, (uint32_t)top_i, 0, 0, 0, 0};
-    memcpy(W->ti[ntn++], row_item, 32);
+    memcpy(W->tree[ntn++], row_item, 32);
     for (int q = 0; q < nk; q++) {
         uint32_t kid_item[8] = {0, kid_slot + (uint32_t)nk, 0, (uint32_t)li, 0, 0, 0, 0};
-        memcpy(W->ti[ntn++], kid_item, 32);
+        memcpy(W->tree[ntn++], kid_item, 32);
     }
     th[2] += 1 + (uint32_t)nk;
     uint32_t ni = 0;
@@ -625,7 +630,7 @@ static int add_row(Lagp *L, Work *W, int move_up, double widen, const char *cons
     {
         size_t tb = append(b, th, 16, 4);
         append(b, NULL, 16, 1);
-        append(b, W->ti, 32 * (size_t)ntn, 1);
+        append(b, W->tree, 32 * (size_t)ntn, 1);
         size_t ib = append(b, W->idx, 2 * (size_t)ni, 4);
         wr32(b, L->u13 + 8, (uint32_t)(tb - L->u13));
         wr32(b, L->u13 + 12, (uint32_t)(ib - L->u13));
@@ -646,10 +651,8 @@ typedef struct { Comp c[MAXC]; Rect r[MAXC]; uint32_t fr[MAXC][2]; } FitWork;
 static double fit(Lagp *L, FitWork *F, int apply);
 
 double region_layout_fit(uint8_t *data, size_t n, int apply) {
-    Lagp L = {{data, n, n, 0}, 0, 0};
-    if (!lagp_ok(&L.b)) return 0;
-    L.u4 = rd32(&L.b, 0x18);
-    L.u13 = rd32(&L.b, 0x3c);
+    Lagp L;
+    if (!lagp_open(&L, data, n)) return 0;
     FitWork *F = malloc(sizeof *F);
     if (!F) return 0;
     double s = fit(&L, F, apply);
@@ -661,15 +664,15 @@ static double fit(Lagp *L, FitWork *F, int apply) {
     Comp *c = F->c;
     Rect *r = F->r;
     uint32_t (*fr)[2] = F->fr;
-    int nc = comps_of(L, c), ti = -1, mi = -1;
+    int nc = comps_of(L, c), root_i = -1, top_i = -1;
     if (nc < 0) return 0;
     for (int i = 0; i < nc; i++) {
-        if (!strcmp(comp_name(L, &c[i]), "top")) ti = i;
-        if (mi < 0 && !strcmp(comp_name(L, &c[i]), "mc_Top")) mi = i;
+        if (!strcmp(comp_name(L, &c[i]), "top")) root_i = i;
+        if (top_i < 0 && !strcmp(comp_name(L, &c[i]), "mc_Top")) top_i = i;
     }
-    if (ti < 0 || mi < 0 || frames_of(L, &c[ti], fr) < 1) return 0;
+    if (root_i < 0 || top_i < 0 || frames_of(L, &c[root_i], fr) < 1) return 0;
     uint32_t nn = rd32(&L->b, L->u4 + 8), noff = rd32(&L->b, L->u4 + 4), tn = fr[0][1] >> 16;
-    int nr = rects_of(L, &c[mi], r), wi = -1;
+    int nr = rects_of(L, &c[top_i], r), wi = -1;
     for (int i = 0; i < nr; i++) if (!strcmp(cstr(&L->b, L->u13 + r[i].name), "rect_Window")) wi = i;
     if (wi < 0 || tn >= nn || r[wi].node >= nn || !in_range(&L->b, L->u4 + noff, (size_t)nn * 64)) return 0;
     uint32_t tf[12], wf[12];
@@ -714,10 +717,8 @@ static double fit(Lagp *L, FitWork *F, int apply) {
 // that more than one row points at is grown once.
 static int16_t px_round(double v) { return (int16_t)(v < -32768 ? -32768 : v > 32767 ? 32767 : lround(v)); }
 static void cursor_grow(uint8_t *data, size_t n, double s, double kw, double kh) {
-    Lagp L = {{data, n, n, 0}, 0, 0};
-    if (!lagp_ok(&L.b) || s <= 0 || s >= 1) return;
-    L.u4 = rd32(&L.b, 0x18);
-    L.u13 = rd32(&L.b, 0x3c);
+    Lagp L;
+    if (s <= 0 || s >= 1 || !lagp_open(&L, data, n)) return;
     Comp *c = malloc(sizeof(Comp) * MAXC);
     size_t *seen = malloc(sizeof(size_t) * MAXC);
     int nc = c ? comps_of(&L, c) : -1, ns = 0;
@@ -756,10 +757,8 @@ static void cursor_grow(uint8_t *data, size_t n, double s, double kw, double kh)
 }
 
 int region_layout_grow(uint8_t **data, size_t *n, int rows, const RegionLayoutKind *kind) {
-    Lagp L = {{*data, *n, *n, 0}, 0, 0};
-    if (!lagp_ok(&L.b)) return 0;
-    L.u4 = rd32(&L.b, 0x18);
-    L.u13 = rd32(&L.b, 0x3c);
+    Lagp L;
+    if (!lagp_open(&L, *data, *n)) return 0;
     Work *W = calloc(1, sizeof *W);
     if (!W) return 0;
     int done = 0;
@@ -946,15 +945,23 @@ static void make(int li, const char *key, int want, int from_mod, const char *sr
     const char *base = strrchr(key, '/');
     int ok = snprintf(dir, sizeof dir, "%s/region-layouts", cfg->profile) < (int)sizeof dir &&
              snprintf(file, sizeof file, "%s/%s", dir, base ? base + 1 : key) < (int)sizeof file;
-    if (ok) {
-        plat_file_mkdir_p(dir);
-        ok = plat_file_write_atomic(file, d, n);
+    int same = 0;
+    if (ok) {   // the file made at an earlier boot is kept when it is the same (it usually is)
+        uint64_t on_disk = 0;
+        uint8_t *old = plat_file_read(file, &on_disk);
+        same = old && on_disk == n && !memcmp(old, d, n);
+        free(old);
+        if (!same) {
+            plat_file_mkdir_p(dir);
+            ok = plat_file_write_atomic(file, d, n);
+        }
     }
     if (ok) {
         memcpy(made[li].path, file, sizeof file);
         made[li].state = 1;
-        rt_log("regions: %s: %d row(s) added to %s's %d for %u mod region(s) (%.2f ms)", key, added,
-               from_mod ? "a mod's copy" : "the game's copy", have, mods, (double)(plat_now_ns() - t0) / 1e6);
+        rt_log("regions: %s: %d row(s) added to %s's %d for %u mod region(s): %zu bytes%s (%.2f ms)", key, added,
+               from_mod ? "a mod's copy" : "the game's copy", have, mods, n, same ? ", as made before" : "",
+               (double)(plat_now_ns() - t0) / 1e6);
     } else {
         rt_log("regions: %s: the layout with rows for mod regions can't be written under %s%s", key, cfg->profile,
                served_before ? "; the one made before stays" : from_mod ? "; the mod's copy is used as it is"

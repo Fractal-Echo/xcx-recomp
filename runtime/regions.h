@@ -137,7 +137,3 @@ void region_mi_missions(uint64_t root);
 int region_field_test(Cpu *c);
 // The discovery flag to set on entering region (the game's 6148 + id in vanilla): a far region's FLD_FieldNameList flg.
 uint64_t region_flag(Cpu *c, uint64_t region, uint64_t vanilla);
-
-// ---- Panel rows made from the loaded layout: runtime/region_layout.h
-#include "region_layout.h"
-

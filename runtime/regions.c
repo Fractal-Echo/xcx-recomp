@@ -19,6 +19,7 @@
 #include "regions.h"
 #include "cfg.h"
 #include "host.h"
+#include "region_layout.h"
 #include "romfs_mods.h"
 #include <stdio.h>
 #include <string.h>

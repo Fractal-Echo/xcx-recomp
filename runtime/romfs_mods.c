@@ -676,6 +676,7 @@ uint64_t romfs_mod_declines(uint64_t list, uint64_t path) {
         if (__atomic_exchange_n(&at_title, 0, __ATOMIC_RELAXED)) __atomic_add_fetch(&world_loads, 1, __ATOMIC_RELAXED);
     }
     if (!__atomic_load_n(&nfiles, __ATOMIC_RELAXED)) return list;
+    const char *served = "from a mod";   // for the log line
     if (is_table(one)) {
         // A data table is claimed only once there is a file to serve for it: the merge (or the reuse of one made
         // before) runs here, before the game is told to open its rom:/ path. When nothing can be served (the profile
@@ -689,9 +690,10 @@ uint64_t romfs_mod_declines(uint64_t list, uint64_t path) {
     } else if (!lookup(one, NULL, 0, NULL)) {
         int (*also)(const char *) = __atomic_load_n(&claim_also, __ATOMIC_ACQUIRE);   // romfs_mods_claim_also
         if (!also || !also(one)) return list;
+        served = "served for mod regions";
     }
     one[strlen(one) + 1] = 0;
-    if (__atomic_fetch_add(&claim_logs, 1, __ATOMIC_RELAXED) < 64) rt_log("romfs mods: %s from a mod", one);
+    if (__atomic_fetch_add(&claim_logs, 1, __ATOMIC_RELAXED) < 64) rt_log("romfs mods: %s %s", one, served);
     return (uint64_t)(uintptr_t)one;
 }
 
