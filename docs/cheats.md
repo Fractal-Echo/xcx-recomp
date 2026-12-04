@@ -95,8 +95,9 @@ instead: `tools/cheats.py` turns each one into a patch set that the Cheats tab s
 - Cheats that mix code changes with other opcodes (button conditions, data the cave and the cheat share, such as
   Hover or the item cheats) run in the interpreter, which keeps their code changes aside: each state of the
   code they can write is a patch set, and the one that matches what the cheat last wrote is on.
-- A cheat the setup can't build in shows as unavailable, with the reason: a call in the middle of a cave, or code
-  changes with too many states.
+- A cheat the setup can't build in shows as unavailable, with the reason: a call in the middle of a cave, code changes
+  with too many states, or a change to an instruction one of the port's own hooks needs. Only that cheat is
+  left out.
 - Two cheats of one file that change the same instruction, each with its own words (Infinite HP and Infinite TP both
   branch into one code cave and fill in their own store there), get a combination set too: while both are on, it runs
   the cave with both changes. Cheats whose changes disagree on a word (Damage Dealt x4 and x16) don't combine: the
