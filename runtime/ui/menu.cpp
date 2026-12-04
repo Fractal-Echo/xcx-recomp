@@ -32,6 +32,7 @@ extern "C" {
 extern "C" {
 #include "cfg.h"
 #include "cheats.h"
+#include "ov.h"
 #include "mods.h"
 #include "mod_settings.h"
 #include "mod_menu.h"
@@ -47,6 +48,7 @@ extern "C" {
 #include "bug_report.h"
 #include "ui/menu.h"
 #include "ui_text.h"
+#include "shader_prepare.h"
 // host.h and vk.h pull in cpu.h, which is C only: the functions the menu needs from them, as declared there.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void vk_queue_lock(void);
@@ -56,6 +58,7 @@ double frame_step_limit_hz(void);
 const char *vk_dlss_mode(void);   // vk_dlss.c: "DLAA", "Quality", ... as DLSS last ran; NULL while off
 int vk_dlss_wanted(void);
 int rt_day_length_state(void);
+extern int vk_mirror_on;   // vk_memory.c: pools used as buffers get a device-local mirror (discrete GPU, or XCX_MEMORY=mirror|verify)
 extern const int rt_game_version;
 extern const char rt_game_name[];   // the game version shown, "2.0.0" (tools/build_game.py)
 extern const char rt_port_version[];
@@ -215,6 +218,8 @@ static int g_failed_flag() { return g_failed.load(std::memory_order_relaxed); }
 static int g_vk_ok;               // back end initialised for g_vk_fmt
 static VkFormat g_vk_fmt;
 static float g_font_scale;        // the scale of the uploaded font atlas; 0 when none is uploaded
+static const char *g_font_lang;   // the menu language the font atlas was built for
+static int g_font_game_zh;        // the atlas includes the text entry's Chinese labels (game language)
 static float g_style_scale;       // the scale the style was last sized for
 static ImGuiStyle g_base_style;   // the menu's style at 1080 lines
 static uint64_t g_last_ns;
@@ -305,6 +310,8 @@ static const struct { const char *lang; UiTextId name; } kCjk[] = {
 
 static int fonts_up(float scale) {
     enum { N = sizeof kCjk / sizeof *kCjk };
+    const char *lang = menu_lang();
+    bool game_zh = !strcmp(ui_text_lang(ov_language()), "zh-Hans");
     ImFontAtlas *fa = ImGui::GetIO().Fonts;
     fa->Clear();
     ImFontConfig fc;
@@ -317,6 +324,7 @@ static int fonts_up(float scale) {
         char path[512];
         uint64_t size = 0;
         if (!plat_font_path(kCjk[i].lang, path, sizeof path) || !(data[i] = plat_file_read(path, &size))) continue;
+        if (size <= 100) { free(data[i]); data[i] = NULL; continue; }   // ImGui rejects font data this small
         merged++;
         ImFontGlyphRangesBuilder b;
         b.AddText(ui_text_in("en", kCjk[i].name));
@@ -326,13 +334,56 @@ static int fonts_up(float scale) {
         mc.FontDataOwnedByAtlas = false;
         fa->AddFontFromMemoryTTF(data[i], (int)size, 26.0f * scale, &mc, ranges[i].Data);
     }
+    // A Simplified Chinese menu needs every Chinese menu string; a cheat name or the menu's text entry (game language)
+    // can need some too. When nothing does, the language names above already have their glyphs, so skip the extra load.
+    uint8_t *zdata = NULL;
+    uint64_t zsize = 0;
+    ImVector<ImWchar> zr;
+    {
+        bool need = !strcmp(lang, "zh-Hans");
+        ImFontGlyphRangesBuilder b;
+        if (need)
+            for (int id = 0; id < UI_TEXT_COUNT; id++) b.AddText(ui_text_in("zh-Hans", (UiTextId)id));
+        for (int i = 0, n = cheats_count(); i < n; i++) {
+            const char *name = cheats_row(i).name;
+            for (const unsigned char *p = (const unsigned char *)name; *p; p++) {
+                if (*p < 0x80) continue;
+                b.AddText(name);
+                need = true;
+                break;
+            }
+        }
+        // The menu's text entry draws these with the game language (ui_text), not the menu language.
+        if (game_zh) {
+            static const UiTextId kTextEntry[] = {UI_SWKBD_TITLE, UI_SWKBD_PROMPT, UI_SWKBD_OK, UI_SWKBD_CANCEL,
+                                                  UI_SWKBD_SPACE, UI_SWKBD_BACKSPACE, UI_SWKBD_SHIFT,
+                                                  UI_SWKBD_MOMENTARY_SHIFT};
+            for (UiTextId id : kTextEntry) b.AddText(ui_text(id));
+            need = true;
+        }
+        if (need) {
+            char zpath[512];
+            zdata = plat_font_path("zh-Hans", zpath, sizeof zpath) ? plat_file_read(zpath, &zsize) : NULL;
+            if (zdata && zsize <= 100) { free(zdata); zdata = NULL; }   // ImGui rejects font data this small
+        }
+        if (zdata) {
+            b.BuildRanges(&zr);
+            ImFontConfig zc;
+            zc.MergeMode = true;
+            zc.FontDataOwnedByAtlas = false;
+            fa->AddFontFromMemoryTTF(zdata, (int)zsize, 26.0f * scale, &zc, zr.Data);
+        }
+    }
     vk_queue_lock();   // the upload submits on the queue and waits for it
     int ok = ImGui_ImplVulkan_CreateFontsTexture();
     vk_queue_unlock();
     fa->ClearInputData();   // the glyphs are in the texture: the font files and the pixels are not needed again
     fa->ClearTexData();
     for (uint8_t *d : data) free(d);
+    free(zdata);
     rt_log("menu: font atlas at %.1f px, language names from %d of %d system fonts", 26.0f * scale, merged, (int)N);
+    g_font_lang = lang;
+    g_font_game_zh = game_zh;
     g_font_scale = ok ? scale : 0;
     return ok;
 }
@@ -861,8 +912,9 @@ static void tab_game(float scale) {
     opt_toggle("XCX_CHEATS", UI_MENU_CHEATS, UI_MENU_CHEATS_DESC);
     opt_group(UI_MENU_LANG_GROUP);
     row_game_lang();
-    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU};
-    opt_choice("XCX_MENU_LANG", UI_MENU_MENU_LANG, langs, 3, UI_MENU_MENU_LANG_DESC);
+    static const UiTextId langs[] = {UI_MENU_MENU_LANG_AUTO, UI_MENU_LANGNAME_EN, UI_MENU_LANGNAME_RU,
+                                     UI_MENU_LANGNAME_ZH_HANS};
+    opt_choice("XCX_MENU_LANG", UI_MENU_MENU_LANG, langs, 4, UI_MENU_MENU_LANG_DESC);
     opt_group(UI_MENU_DAY_NIGHT_GROUP);   // the in-game clock and its light: Day length, Dawn and dusk, Night darkness
     row_day_length();
     row_dawn_dusk();
@@ -1097,12 +1149,13 @@ static const char *pad_layout_note(void) {
 static void tab_controls(float scale) {
     opt_begin("##controls", scale);
     static const char *const glyph_values[] = {"auto","original","playstation","xbox","steam","keyboard"};
-    static const char *const glyph_names[] = {"Automatic","Nintendo Switch","PlayStation","Xbox","Steam Controller","Keyboard/Mouse"};
+    const char *glyph_names[] = {menu_text(UI_MENU_GLYPH_AUTOMATIC), "Nintendo Switch", "PlayStation", "Xbox",
+                                 menu_text(UI_MENU_GLYPH_STEAM), menu_text(UI_MENU_GLYPH_KEYBOARD)};
     if (!glyph_build_supported()) opt_disable_next(UI_MENU_GLYPH_UNSUPPORTED);
     opt_choice_list("XCX_GLYPH_STYLE", UI_MENU_GLYPH_STYLE, glyph_values, glyph_names, GLYPH_STYLE_COUNT,
                     UI_MENU_GLYPH_STYLE_DESC);
     static const char *const appearance_values[] = {"colored","standard"};
-    static const char *const appearance_names[] = {"Colored","Standard"};
+    const char *appearance_names[] = {menu_text(UI_MENU_GLYPH_COLORED), menu_text(UI_MENU_GLYPH_STANDARD)};
     if (!glyph_build_supported()) opt_disable_next(UI_MENU_GLYPH_UNSUPPORTED);
     opt_choice_list("XCX_GLYPH_APPEARANCE", UI_MENU_GLYPH_APPEARANCE, appearance_values, appearance_names, 2,
                     UI_MENU_GLYPH_APPEARANCE_DESC);
@@ -1196,7 +1249,10 @@ static void tab_cheats(float scale) {
             cheats_set(i, !c.enabled);
     }
     opt_group(UI_CHEATS_WHERE);
-    if (opt_button("##cheats_reload", UI_CHEATS_RELOAD, UI_CHEATS_RELOAD_DESC)) cheats_reload();
+    if (opt_button("##cheats_reload", UI_CHEATS_RELOAD, UI_CHEATS_RELOAD_DESC)) {
+        cheats_reload();
+        g_font_scale = 0;   // the atlas may need the glyphs of the reloaded names
+    }
     if (cheats_other_builds()) {
         snprintf(line, sizeof line, menu_text(UI_CHEATS_OTHER_BUILDS), cheats_other_builds());
         opt_text_raw(line);
@@ -1246,10 +1302,16 @@ static bool validation_layer_present(void) {
 
 // Every setting the menu shows back to its default (the environment's keys stay), written to xcx.ini.
 static void reset_all(void) {
-    const char *keys[128];
     int n = 0;
-    for (const CfgMeta *m; n < 128 && (m = cfg_meta_at(n)); n++) keys[n] = m->key;
+    while (cfg_meta_at(n)) n++;
+    const char **keys = (const char **)malloc((size_t)(n ? n : 1) * sizeof *keys);
+    if (!keys) {
+        rt_log("menu: out of memory, no setting was reset");
+        return;
+    }
+    for (int i = 0; i < n; i++) keys[i] = cfg_meta_at(i)->key;
     int done = cfg_reset(keys, n);
+    free(keys);
     opt_save_soon();
     rt_log("menu: reset %d settings to their defaults", done);
 }
@@ -1326,6 +1388,82 @@ static void report_rows(void) {
     }
 }
 
+// The shader group's buttons (gfx_shader.c): "Prepare shaders now" shows the pass's progress, or for a few seconds what
+// a press found; "Clear shader cache" asks first (shader_clear_confirm), and while its mark is set a press takes it back.
+static int g_prep_note = -1;            // the last press's GFX_PREPARE_*; -1 none
+static uint64_t g_prep_note_until;
+static int g_clear_pending = -1;        // the clear mark (a file check once, then kept with the presses); -1 not read yet
+static int g_clear_failed;              // the last press could not write or delete the mark
+static uint64_t g_clear_failed_until;
+
+static bool shader_buttons(void) {      // true: the clear button wants its confirmation
+    char state[96] = "";
+    int64_t done = 0, total = 0;
+    if (gfx_shader_prepare_progress(&done, &total)) {
+        int pct = total > 0 ? (int)(done * 100 / total) : 0;   // 100 only once the list is written (as the corner)
+        snprintf(state, sizeof state, menu_text(UI_MENU_SHADER_PREPARE_STATE_RUNNING), pct > 99 ? 99 : pct);
+    } else if (g_prep_note >= 0 && plat_now_ns() < g_prep_note_until) {
+        if (g_prep_note == GFX_PREPARE_DONE) snprintf(state, sizeof state, "%s", menu_text(UI_MENU_SHADER_PREPARE_STATE_DONE));
+        if (g_prep_note == GFX_PREPARE_NO_SEED)
+            snprintf(state, sizeof state, "%s", menu_text(UI_MENU_SHADER_PREPARE_STATE_NO_SEED));
+        if (g_prep_note == GFX_PREPARE_UNAVAILABLE)
+            snprintf(state, sizeof state, "%s", menu_text(UI_MENU_SHADER_PREPARE_STATE_UNAVAILABLE));
+    }
+    if (opt_button("##shader_prepare_now", UI_MENU_SHADER_PREPARE_NOW, UI_MENU_SHADER_PREPARE_NOW_DESC, state)) {
+        g_prep_note = gfx_shader_prepare_now();
+        g_prep_note_until = plat_now_ns() + 4000000000ull;
+        rt_log("menu: Prepare shaders now: %s", g_prep_note == GFX_PREPARE_STARTED ? "started"
+                                                : g_prep_note == GFX_PREPARE_RUNNING ? "already running"
+                                                : g_prep_note == GFX_PREPARE_DONE    ? "already prepared"
+                                                : g_prep_note == GFX_PREPARE_NO_SEED ? "no shader list"
+                                                                                     : "not available");
+    }
+    if (g_clear_pending < 0) g_clear_pending = gfx_shader_cache_clear_pending();
+    if (opt_button("##shader_clear", UI_MENU_SHADER_CLEAR, UI_MENU_SHADER_CLEAR_DESC,
+                   g_clear_failed && plat_now_ns() < g_clear_failed_until ? menu_text(UI_MENU_SHADER_CLEAR_FAILED)
+                   : g_clear_pending                                     ? menu_text(UI_MENU_SHADER_CLEAR_PENDING)
+                                                                         : "")) {
+        if (!g_clear_pending) return true;
+        int ok = gfx_shader_cache_clear_request(0);
+        if (ok) g_clear_pending = 0;
+        g_clear_failed = !ok, g_clear_failed_until = plat_now_ns() + 4000000000ull;
+        rt_log("menu: Clear shader cache: %s", ok ? "taken back" : "the mark cannot be deleted");
+    }
+    return false;
+}
+
+// The clear button's confirmation, over the menu, like the reset's; Cancel has the cursor first.
+static void shader_clear_confirm(bool ask) {
+    if (ask) ImGui::OpenPopup("##shader_clear_confirm");
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal("##shader_clear_confirm", nullptr,
+                                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    g_modal = true;
+    ImGui::TextUnformatted(menu_text(UI_MENU_SHADER_CLEAR_CONFIRM));
+    ImGui::Spacing();
+    const char *yes = menu_text(UI_MENU_SHADER_CLEAR_YES), *no = menu_text(UI_MENU_RESET_NO);
+    const ImGuiStyle &st = ImGui::GetStyle();
+    float bw = fmaxf(ImGui::CalcTextSize(yes).x, ImGui::CalcTextSize(no).x) + st.FramePadding.x * 4;
+    bool close = false;
+    if (ImGui::Button(no, ImVec2(bw, 0))) close = true;
+    if (ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+    ImGui::SameLine();
+    if (ImGui::Button(yes, ImVec2(bw, 0))) {
+        int ok = gfx_shader_cache_clear_request(1);
+        if (ok) g_clear_pending = 1;
+        g_clear_failed = !ok, g_clear_failed_until = plat_now_ns() + 4000000000ull;
+        rt_log("menu: Clear shader cache: %s", ok ? "marked for the next start" : "the mark cannot be written beside xcx.exe");
+        close = true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) close = true;
+    if (close) {
+        ImGui::CloseCurrentPopup();
+        opt_focus_key("##shader_clear");
+    }
+    ImGui::EndPopup();
+}
+
 static void tab_advanced(float scale) {
     static ActionNote copy_note, log_note;
     opt_begin("##advanced", scale);
@@ -1337,6 +1475,9 @@ static void tab_advanced(float scale) {
     opt_toggle("XCX_REPLAY_ASYNC", UI_MENU_REPLAY_ASYNC, UI_MENU_REPLAY_ASYNC_DESC);
     if (cfg_bool("XCX_REPLAY_ASYNC")) {   // a sub-row: the snapshot exists only with the replay on its own thread
         opt_indent_next();
+        // It copies mirrored pools (vk_memory.c mirror_mode). Whether pools are mirrored is this start's answer, as GPU
+        // memory mode applies after a restart too.
+        if (!vk_mirror_on) opt_disable_next(UI_MENU_MIRROR_COW_NO_MIRROR);
         opt_toggle("XCX_MIRROR_COW", UI_MENU_MIRROR_COW, UI_MENU_MIRROR_COW_DESC);
     }
     opt_toggle("XCX_FREE_CORES", UI_MENU_FREE_CORES, UI_MENU_FREE_CORES_DESC);
@@ -1352,7 +1493,18 @@ static void tab_advanced(float scale) {
     row_threads("XCX_LIB_PREBUILD_THREADS", UI_MENU_LIB_PREBUILD_THREADS, UI_MENU_LIB_PREBUILD_THREADS_DESC);
     opt_toggle("XCX_PIPE_PREBUILD", UI_MENU_PIPE_PREBUILD, UI_MENU_PIPE_PREBUILD_DESC);
     row_threads("XCX_PREWARM_XLATE", UI_MENU_PREWARM_XLATE, UI_MENU_PREWARM_XLATE_DESC);
-    opt_toggle("XCX_GPL", UI_MENU_GPL, UI_MENU_GPL_DESC);
+    static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset (the driver decides), 0, 1
+    opt_choice("XCX_GPL", UI_MENU_GPL, dyn, 3, UI_MENU_GPL_DESC);
+    opt_toggle("XCX_SHADER_PREPARE", UI_MENU_SHADER_PREPARE, UI_MENU_SHADER_PREPARE_DESC);
+    {
+        static const char *const vals[] = {"", "1", "2", "4", "8", "16"};   // cfg.c: 1..16
+        enum { N = sizeof vals / sizeof *vals };
+        const char *names[N] = {menu_text(UI_MENU_AUTO)};
+        for (int i = 1; i < N; i++) names[i] = vals[i];
+        opt_choice_list("XCX_SHADER_PREPARE_THREADS", UI_MENU_SHADER_PREPARE_THREADS, vals, names, N,
+                        UI_MENU_SHADER_PREPARE_THREADS_DESC);
+    }
+    bool ask_clear = shader_buttons();
 
     opt_group(UI_MENU_GROUP_TEXMEM);
     static const UiTextId astc[] = {UI_MENU_ASTC_AUTO, UI_MENU_ASTC_GPU, UI_MENU_ASTC_NATIVE, UI_MENU_ASTC_CPU};
@@ -1378,7 +1530,6 @@ static void tab_advanced(float scale) {
     opt_group(UI_MENU_GROUP_VULKAN);
     if (!validation_layer_present() && !cfg_bool("XCX_VK_VALIDATION")) opt_disable_next(UI_MENU_VK_VALIDATION_MISSING);
     opt_toggle("XCX_VK_VALIDATION", UI_MENU_VK_VALIDATION, UI_MENU_VK_VALIDATION_DESC);
-    static const UiTextId dyn[] = {UI_MENU_AUTO, UI_MENU_OFF, UI_MENU_ON};   // unset, 0, 1
     opt_choice("XCX_VK_DYN_VERTEX", UI_MENU_VK_DYN_VERTEX, dyn, 3, UI_MENU_VK_DYN_VERTEX_DESC);
     opt_choice("XCX_VK_DYN_A2C", UI_MENU_VK_DYN_A2C, dyn, 3, UI_MENU_VK_DYN_A2C_DESC);
     opt_toggle("XCX_VK_SUBGROUP_PIN", UI_MENU_VK_SUBGROUP_PIN, UI_MENU_VK_SUBGROUP_PIN_DESC);
@@ -1435,6 +1586,7 @@ static void tab_advanced(float scale) {
         }
         ImGui::EndPopup();
     }
+    shader_clear_confirm(ask_clear);
 }
 
 static const UiTextId kTabNames[TAB_COUNT] = {UI_MENU_TAB_DISPLAY, UI_MENU_TAB_GRAPHICS, UI_MENU_TAB_GAME,
@@ -2850,6 +3002,27 @@ static void perf_draw(const MenuTarget *t, float scale) {
     dl->AddText(ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 235), g_perf_text);
 }
 
+// While the setup's shader seed is prepared in the background (gfx_shader_prepare_start): a small line in the top
+// left corner, so a player who sees objects appear late knows why and that it ends. Nothing once it is done.
+static bool prep_active(int *pct) {
+    int64_t done = 0, total = 0;
+    if (!gfx_shader_prepare_progress(&done, &total)) return false;
+    *pct = total > 0 ? (int)(done * 100 / total) : 0;
+    return true;
+}
+
+static void prep_draw(float scale, int pct) {   // pct < 0: not running
+    if (pct < 0) return;
+    char b[160];
+    snprintf(b, sizeof b, menu_text(UI_MENU_OV_SHADER_PREPARE), pct > 99 ? 99 : pct);
+    ImDrawList *dl = g_open.load(std::memory_order_relaxed) ? ImGui::GetBackgroundDrawList() : ImGui::GetForegroundDrawList();
+    float fs = ImGui::GetFontSize() * 0.8f, pad = 5 * scale;
+    ImVec2 sz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, b);
+    ImVec2 p(12 * scale, 12 * scale);
+    dl->AddRectFilled(p, ImVec2(p.x + sz.x + pad * 2, p.y + sz.y + pad * 2), IM_COL32(0, 0, 0, 130), 4 * scale);
+    dl->AddText(ImGui::GetFont(), fs, ImVec2(p.x + pad, p.y + pad), IM_COL32(255, 255, 255, 210), b);
+}
+
 extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const char **shot) {
     *shot = NULL;
     if (!g_test.parsed) test_parse();
@@ -2866,6 +3039,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     bool open = g_open.load(std::memory_order_relaxed);
     if (TEST_HOOKS_ON()) plan_frame(frame);
     bool text = g_text.load(std::memory_order_acquire);
+    int prep_pct = -1;
+    if (!prep_active(&prep_pct)) prep_pct = -1;
     registered_route(open,text);
 
     if(!open || text || g_failed_flag())mod_ui_interaction(0);
@@ -2877,7 +3052,8 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
             g_tab_request = 0;
             set_open(1);
             open = true;
-        } else if (!g_perf_mode && !(TEST_HOOKS_ON() && plan_in_step())) {   // the test plan's box draws on its own
+        } else if (!g_perf_mode && prep_pct < 0 && !(TEST_HOOKS_ON() && plan_in_step())) {
+            // nothing to show (no overlay, no preparation progress, no test plan box): the overlay alone costs nothing
             if (TEST_HOOKS_ON()) plan_after_frame(false, shot);   // a plan's pictures and quit, also before any step
             return 0;
         }
@@ -2890,6 +3066,9 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
     uint64_t t0 = plat_now_ns();
     if (!g_ctx_ok) make_context();
     float scale = menu_scale(t->height);
+    bool game_zh = !strcmp(ui_text_lang(ov_language()), "zh-Hans");
+    if (!g_font_lang || strcmp(g_font_lang, menu_lang()) || g_font_game_zh != game_zh)
+        g_font_scale = 0;   // the atlas is for another language
     if (!vk_up(t) || (g_font_scale != scale && !fonts_up(scale))) {
         rt_log("menu: Dear ImGui Vulkan back end set-up failed; the menu stays closed");
         g_failed.store(1);
@@ -2966,6 +3145,7 @@ extern "C" int menu_overlay_frame(uint64_t frame, const MenuTarget *t, const cha
         layout_menu(t->width, t->height, scale);
     }
     perf_draw(t, scale);
+    prep_draw(scale, prep_pct);
     ImGui::Render();
     if (open) g_save_pending = opt_save_tick(0);
     g_cost_ns += plat_now_ns() - t0;
