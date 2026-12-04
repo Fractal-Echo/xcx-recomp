@@ -35,8 +35,8 @@ static void fake_log(void *ctx, int id, uint64_t v) {
 
 // Takes the stores of the first cheat to 0x310, as a mixed cheat's instruction writes go to its shadow.
 static uint64_t hooked;
-static int fake_code(void *ctx, int cheat, uint64_t a, uint64_t v, int n) {
-    (void)ctx, (void)n;
+static int fake_code(void *ctx, int cheat, uint64_t a, uint64_t site, uint64_t v, int n) {
+    (void)ctx, (void)site, (void)n;
     if (cheat != 0 || a != 0x310) return 0;
     hooked = v;
     return 1;
