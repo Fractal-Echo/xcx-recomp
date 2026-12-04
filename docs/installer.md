@@ -153,7 +153,9 @@ Setup's look (`installer/theme.py`) takes the colours of the F1 menu (`runtime/u
    `tools/extract.py`), the keys are new enough for the update, enough space is free on the target disk (about 36 GiB at the peak of a
    first install, 20 GiB after it), the CPU has at least x86-64-v2 (SSE4.2, POPCNT), a Vulkan 1.3 GPU exists. Each
    failure is one clear message. Without AVX2 (x86-64-v3) there is a warning instead: the game is then built for
-   x86-64-v2 and runs slower.
+   x86-64-v2 and runs slower. When any step below is going to change the install folder and that folder's game runs,
+   the run stops first with "close the game" (`steps.py`, `Check.game_closed`), on Linux too, where nothing locks a
+   running exe; a run with nothing to change goes on.
 2. **Extract** ExeFS and RomFS into the install folder and verify the hashes.
 3. **Lift** the ExeFS to C (`recomp/gen.py`, `recomp/patches-v121.txt` or `patches-v143.txt`) into a temp folder next
    to the installer.
@@ -190,7 +192,7 @@ Setup's look (`installer/theme.py`) takes the colours of the F1 menu (`runtime/u
    `xcx.ini` or `XCX_SHADER_CACHE` in the environment (which wins, as in the game), or `shader-cache` beside
    `xcx.exe`. A relative folder is taken from the folder of `xcx.exe`, in the game too, so a game started from another
    folder uses the same cache. Rebuild while the game runs
-   stops with "close the game first" on Windows; a read-only folder says so instead.
+   stops at Check with "close the game" (1.); a read-only folder says so instead.
 6. **DLSS** (the window's tick box, on by default, or `--dlss`; Windows with an NVIDIA RTX GPU): download
    `nvngx_dlss.dll` from NVIDIA's own DLSS SDK repository (github.com/NVIDIA/DLSS, a pinned tag, NVIDIA RTX SDK
    license) into the install folder and check its size and SHA-256 (`steps.py`, `Dlss`). The release does not ship
