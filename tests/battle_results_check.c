@@ -2,7 +2,8 @@
 // memory (the battle manager's step, the count of enemies that left spoils, the notice pieces' done byte) are the
 // test's. The order of a fight's steps is the one main+0x68c00 runs (the header comment of battle_results.c): 1 while
 // fighting, 2 to 8 one a frame, 8 until the two questions say no notice is up, then 11 and 12 until the window is
-// closed, then 0. No game files.
+// closed, then 0. The spoils count falls to 0 a frame before step 0, when the player's choice closes the window. No
+// game files.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,11 +54,12 @@ static double run_end(int64_t frame_us, uint32_t spoils) {
             for (uint32_t w = 11; w <= 12; w++) {
                 set_step(w);
                 for (int k = 0; k < 5; k++) {
+                    if (w == 12 && k == 4) set_spoils(0);   // the choice made: the group is erased
                     frame(frame_us);
-                    CHECK(hold(), "a notice runs under the window (step %u)", w);
+                    CHECK(hold(), "a notice runs under the window (step %u, frame %d)", w, k);
                 }
             }
-            set_step(0), set_spoils(0), frame(frame_us);
+            set_step(0), frame(frame_us);
             return ms;
         }
     }
@@ -93,12 +95,37 @@ int main(void) {
     ms = run_end(16667, 3);
     CHECK(ms >= 1000 && ms < 1100, "second fight in a row: %.0f ms", ms);
 
+    // spoils nobody took stay counted after step 0: a fight that adds none is the game's own, one that adds some is held
+    // until its window is closed, even when the count falls to 0 before step 0 does
+    set_step(0), set_spoils(5), frame(16667);
+    set_step(1), frame(16667);
+    for (uint32_t s = 2; s <= 8; s++) set_step(s), frame(16667);
+    CHECK(!ask(&a) && !hold(), "spoils left from an earlier fight change a fight that left none");
+    set_step(0), frame(16667);
+    set_step(1), frame(16667), set_spoils(6), frame(16667);
+    set_step(2), frame(16667);
+    CHECK(hold(), "a fight that adds to spoils left from an earlier one is not held");
+    set_step(12), set_spoils(0), frame(16667);
+    CHECK(hold() && ask(&a), "the count falling to 0 in the window lets the notices go");
+    set_step(0), frame(16667);
+    CHECK(!hold() && !ask(&a), "still held after the window closed");
+    set_spoils(0), frame(16667);
+
+    // the count outside a fight is forgotten while off: left spoils taken meanwhile, on again in the next fight
+    set_spoils(5), frame(16667);
+    set("original"), frame(16667), set_spoils(0), frame(16667);
+    set_step(1), set_spoils(1), frame(16667);
+    set("streamlined"), frame(16667);
+    set_step(2), frame(16667);
+    CHECK(hold(), "on again in a fight: compared with a count from before it was off");
+    set_step(0), set_spoils(0), frame(16667);
+
     // no spoils: the game's own, the hooks stay out of it
     set_spoils(0), set_step(8);
     CHECK(!ask(&a) && !hold(), "a fight without spoils is changed");
     set_step(1), set_spoils(1);
     CHECK(!ask(&a) && !hold(), "a running fight is changed");
-    set_step(0), frame(16667);
+    set_step(0), set_spoils(0), frame(16667);
 
     // what a held update returns: the piece's own done byte
     set_step(2), set_spoils(1);

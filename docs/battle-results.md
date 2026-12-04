@@ -2,7 +2,7 @@
 
 At the end of a fight the game opens the Battle Spoils window almost at once, on top of the EXP and Class EXP shown by
 the name cards. When the fight also brought Rank Up, Art Acquired or Skill Acquired notices, it waits for all of them to
-finish first: about 5 seconds for three in a row, up to 9 seen, at any frame rate.
+finish first: 2.4 to 5.1 seconds in our runs, about 5 for three in a row, at any frame rate.
 
 **Battle results** (the F1 menu's Game tab, **Battle** group; `battle_results` in the `[game]` section of `xcx.ini`):
 
@@ -23,7 +23,8 @@ in the menu, grayed out with "Needs game version 2.0.0.". Also with Streamlined:
 
 - Rank Up, Art Acquired and Skill Acquired wait from the last kill on. What they announce is given by the game, not by
   the notice, so nothing is lost while they wait.
-- A fight that leaves no spoils is the game's own throughout.
+- A fight that leaves no spoils is the game's own throughout. Spoils still waiting from an earlier fight don't count:
+  the chapter 5 boss leaves its spoils uncollected through the story scene that follows it.
 
 ## Limits
 
