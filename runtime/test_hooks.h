@@ -72,6 +72,14 @@ int test_hooks_hide_ui_on(void);
 // The hooks' start-up, from boot.c behind TEST_HOOKS_ON() (each reads its keys and adds its frame work and plan lines).
 void test_time_init(void);      // time_of_day.c: XCX_TIME_OF_DAY*, plan line "time"
 void test_weather_init(void);   // weather.c, after rt_patches_init: XCX_WEATHER, plan line "weather"
+void test_world_probe_init(void);   // world_probe.c: the camera, the party leader, warp, jump, spots, turn
+// world_probe.c, behind TEST_HOOKS_ON(): every draw's vertex c3 binding (vk_exec_draw.c, the camera)
+void world_probe_note_draw(uint64_t addr, uint64_t size, uint64_t frame);
+
+// A picture of the presented frame a hook asks for (a saved spot's): boot.c rt_frame_presented writes it, without the
+// menu's overlay.
+void test_hooks_shot(const char *path);
+char *test_hooks_take_shot(void);   // the path asked for, once (the caller frees it); NULL none
 
 #ifdef __cplusplus
 }
