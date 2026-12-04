@@ -7,9 +7,12 @@
 // calls into a hook without that test. The one check that is not ours: ImGui's own test-engine item hooks
 // (IMGUI_ENABLE_TEST_ENGINE, tools/build_game.py) test ImGui's TestEngineHookItems flag at each item while the overlay
 // lays out a frame; only a plan with a padpress line sets it. Built with -DXCX_NO_TEST_HOOKS (tools/build_game.py
-// --no-test-hooks), TEST_HOOKS_ON() is the constant 0 and the compiler removes every site, ImGui's hooks are not built,
-// XCX_INI is not read, and the hook functions are left with no callers. test_world_loaded stays in use: the input
-// script's "every ... until world" lines (input.c) are not a test hook and work in every build.
+// --no-test-hooks), TEST_HOOKS_ON() is the constant 0 and the compiler removes every TEST_HOOKS_ON() site, ImGui's
+// hooks are not built, XCX_INI is not read, and the hook functions are left with no callers. test_world_loaded stays in
+// use: the input script's "every ... until world" lines (input.c) are not a test hook and work in every build.
+// The weather pin's two sites (patch set "weather", recomp/patches-upd.txt) are not TEST_HOOKS_ON() sites: they are the
+// patch sets' own switch test (rt_patch_on), off by default, and the generator writes them into every build, a
+// --no-test-hooks one included.
 #pragma once
 #include <stdint.h>
 
