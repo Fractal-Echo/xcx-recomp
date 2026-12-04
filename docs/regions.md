@@ -76,8 +76,8 @@ is not looked for and the game runs as without this feature. Read once a boot.
 The code generator (`recomp/regions.py`) adds hooks to the 2.0.0 build's main module, each site checked against the
 instruction it expects when the code is generated; `runtime/regions.c` answers them. Which regions are the mods' own
 is decided once a boot, when the game's data is loaded and the segment manager is made: a table lookup by name for
-ids 0-23 without a game table and for every id 24-255. From then on the hooks only read that decision; with no mod
-region every hook returns what the game had.
+ids 0-23 without a game table and for every id 24-255. From then on the hooks go by that decision; with no mod region
+every hook returns what the game had, without a call into the game.
 
 - The segment manager's init asks a fixed switch for each region's hexagon table; for a mod region the hook supplies
   `SEG_TerminalZone<id>`. The manager is allocated bigger when there are far regions, with one slot each after the
@@ -90,9 +90,9 @@ region every hook returns what the game had.
   regions exist the panel is allocated bigger and the lists' widget arrays move past its end, so the layout's extra
   rows get widgets.
 - The Enemy Index filter is built from a list of records in the game's data (a code, a kind and a label each). When
-  the filter first opens, every `BTL_EnBookZone` row whose `ZoneID` is a mod region (not 0, a continent or 20) adds a
-  checkbox record before "Other" in a copy of that list, with a code of its own. The filter's matcher sends codes it doesn't
-  know to its default case, where the hook matches the new codes against the enemy's `ZoneID`; where it tests
+  the filter first opens, every `BTL_EnBookZone` row whose `ZoneID` is a mod region other than 0 or 20 adds a checkbox
+  record before "Other" in a copy of that list, with a code of its own. The filter's matcher sends codes it doesn't know
+  to its default case, where the hook matches the new codes against the enemy's `ZoneID`; where it tests
   "Other", a zone with its own checkbox counts as a continent; and the label setter shows the region's name for the new
   labels. The game keeps the checks by position, as it does for its own boxes; whether it writes them to the save has
   not been traced.
@@ -106,8 +106,9 @@ region every hook returns what the game had.
   not even the lookups run.
 - With mod regions: the panels and the Segments tab do the game's own work for each extra region. The segment manager
   is 0x2510 bytes bigger per far region, plus one slot it skips (the 25th would overlap its own fields).
-- Enemy Index: when the filter first opens, one table lookup and a cell read per `BTL_EnBookZone` row, once a boot;
-  while the list is filtered, a checked mod region box costs one cell read per enemy, as the game's own region boxes.
+- Enemy Index, with mod regions: when the filter first opens, one table lookup and a cell read per `BTL_EnBookZone`
+  row, once a boot; while the list is filtered, a checked mod region box costs one cell read per enemy, as the game's
+  own region boxes.
 
 ## Limits
 

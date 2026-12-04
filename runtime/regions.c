@@ -140,11 +140,6 @@ static int table_exists(Cpu *c, const char *base, uint32_t id) {
     return rt_call(c, TABLE_BY_HASH, 1, (uint64_t)name_hash(name)) != 0;
 }
 
-// Which far regions exist: decided once a boot, where the guest state is whole, so the game's table lookup can run
-// (the loaded data doesn't change): at the entry of the manager's maker (main+0x3fcb0c, region_seg_create) and of its
-// init (region_far_setup). Only once the game's data is loaded (FLD_FieldNameList is found). The hooks inside functions
-// only read what this decided. The one exception is the Enemy Index filter's after hooks: they call the game's table
-// and cell reads through call_inside, which keeps every guest register.
 static int tables_off(void) {   // XCX_REGION_TABLES=0: no table lookups at all
     static int off = -1;
     if (off < 0) {
@@ -154,6 +149,12 @@ static int tables_off(void) {   // XCX_REGION_TABLES=0: no table lookups at all
     return off;
 }
 
+// Which far regions exist: decided once a boot, where the guest state is whole, so the game's table lookup can run
+// (the loaded data doesn't change): at the entry of the manager's maker (main+0x3fcb0c, region_seg_create) and of its
+// init (region_far_setup). Only once the game's data is loaded (FLD_FieldNameList is found). The hooks after that go by
+// what this decided, and with no mod region they return at once. Those that need one of a mod region's tables call the
+// game's lookup: the call hooks at the call they stand in for, and the Enemy Index filter's after hooks through
+// call_inside, which keeps every guest register.
 static void far_setup(Cpu *c) {
     if (tables_off()) {   // switched off: decided at once, without a call into the game
         far_ready = 1;
@@ -1209,8 +1210,8 @@ int region_mi_row(Cpu *c) {
 
 // ---- Enemy Index filter ----
 // The Enemy Index's filter (X, then the funnel) has a "Region Found" section of six checkboxes: the five continents and
-// Other, which matches any zone that isn't a continent, so a mod region's enemies list under Other. Each mod region (a
-// region far_setup found a SEG_TerminalZone<id> for: own_regions below 24, far_vslot from 24) that has a BTL_EnBookZone
+// Other, which matches any zone that isn't a continent, so a mod region's enemies list under Other. Each mod region (one
+// whose slot got a mod hex table at the world load, is_mod, as for the panels) that has a BTL_EnBookZone
 // row of its own (ZoneID = the region; not 0, not a continent, not 20) gets a checkbox labeled with the region's name
 // (FLD_FieldNameList, as the enemy's info line "Region Found"), before Other, and Other no longer takes its enemies. A
 // zone with a BTL_EnBookZone row but no hexagons is not a mod region and stays under Other, so without mod regions the
@@ -1244,22 +1245,20 @@ static uint64_t call_inside(Cpu *c, uint64_t sp, uint64_t fn, int n, uint64_t a0
     return r;
 }
 
-// A mod region, as far_setup decided it: a region the game has no hexagons for and a mod gave a SEG_TerminalZone<id>.
-static int book_mod_region(uint32_t zone) {
-    return zone < REGION_SLOTS ? (own_regions >> zone & 1) : zone < 256 && far_vslot[zone];
-}
-
 static void book_setup(Cpu *c, uint64_t sp, uint64_t list) {
     if (!far_ready) return;   // no world loaded yet (the filter opens in the field): asked again at the next open
     book_ready = 1;
-    if (tables_off() || !list) return;
+    if (!mod_regions || tables_off() || !list) return;   // no mod region: no call into the game
     uint64_t t = call_inside(c, sp, TABLE_BY_HASH, 1, (uint64_t)name_hash("BTL_EnBookZone"), 0, 0);
-    if (!t) return;
+    if (!t) {
+        rt_log("regions: Enemy Index filter: no BTL_EnBookZone table; the filter stays the game's");
+        return;
+    }
     uint8_t want[256] = {0}, ids[256];
     uint32_t rows = LD32(t + 0xc), first = LD32(t + 0x10);   // as the game's cell read finds them
     for (uint32_t r = 0; r < rows; r++) {
         uint32_t zone = (uint32_t)call_inside(c, sp, BOOK_CELL, 3, t, BOOK_ZONE_NAME, (uint64_t)(first + r)) & 0xffff;
-        if (book_zone_ok(zone) && book_mod_region(zone)) want[zone] = 1;
+        if (book_zone_ok(zone) && is_mod(region_slot_of(zone))) want[zone] = 1;
     }
     int n = 0;
     for (int z = 0; z < 256; z++)
