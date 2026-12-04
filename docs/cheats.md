@@ -25,6 +25,14 @@ key item in one of those rows only. So a chest whose rolled row holds a key item
 other chest, a bronze one or no chest at all included, gets the cheat's color. With both on, Silver Chests Always
 wins.
 
+Built-in cheats that set one thing to different values share one row, Off or one of them: Movement Speed, Soul Voice
+Prompts, Affinity, Class Rank EXP, EXP, Damage Dealt, Enemy Stats, Chests Always, Drops Only and Ground Weapon Type
+(Perfect Soul Voice changes other code and keeps its own row). They change the same game code, so only one of them can
+act at a time. The row switches the cheats themselves, so `cheats-enabled.txt` keeps naming them as before. Where it
+has more than one of a group on, the row shows the one that acts (see "Cheats that change code" below for which one
+that is; of the Movement Speed cheats, the fastest), and picking a value switches the others off. A group whose cheats
+are not all built in shows a row per cheat, each with its reason. The weather cheats keep a row each.
+
 The button cheats act only while their buttons are held, and their names give the buttons their codes test:
 
 - Hover: hold ZL to stay at the current height; while holding it, each press of B goes up a step and each press of X
