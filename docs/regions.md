@@ -133,6 +133,9 @@ region every hook returns what the game had.
 ## Limits
 
 - Only the 2.0.0 update's build gets the hooks.
+- A mod that gives hexagons to id 20 or 23 uses the game's own discovery flag (6168 or 6171): entering the region sets
+  it in the game's save itself, and it stays there after the mod is removed. That is harmless, as the game has no
+  hexagons there.
 - A set holds the four kinds of objects above. Enemies are not among them: they need tables of their own and memory the
   game sizes from its own rows.
 - The game keeps two sets loaded: the region's and the last one before it. What a mod adds to a continent's own files
