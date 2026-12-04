@@ -470,6 +470,8 @@ class Emitter:
                 raise ValueError(f'Load menu: hook site {entry:#x} is in a function with an unresolved jump')
             if self.dev_warp and dev_warp.entry(mod, entry):
                 raise ValueError(f'Dev warp: hook site {entry:#x} is in a function with an unresolved jump')
+            if self.mod_state and mod_state.entry(mod, entry):
+                raise ValueError(f'Mod state: hook site {entry:#x} is in a function with an unresolved jump')
             if self.render_lists and render_lists.entry(mod, entry):
                 raise ValueError(f'Render lists: hook site {entry:#x} is in a function with an unresolved jump')
             if self.regions and regions.entry(mod, entry):
@@ -966,6 +968,8 @@ def main():
     table = patches.load(args.patches, mods) if args.patches else patches.Table()
     load_menu.validate_patches(table)
     dev_warp.validate_patches(table)
+    mod_state.validate_patches(table)
+    romfs_mods.validate_patches(table)
     render_lists.validate_patches(table)
     regions.validate_patches(table)
     if args.mod_menu_hook:
