@@ -463,7 +463,11 @@ void rt_boot(void) {
     res_init();
     rt_grass_init();
     rt_crowd_init();
-    if (TEST_HOOKS_ON()) test_world_probe_init();   // the camera, the party leader, warp, jump, spots, turn
+    if (TEST_HOOKS_ON()) {   // after rt_patches_init: the weather set
+        test_weather_init();
+        test_time_init();
+        test_world_probe_init();   // the camera, the party leader, warp, jump, spots, turn
+    }
     voice_lang_init();
     cheats_start();
     achievements_start();
