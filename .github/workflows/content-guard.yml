@@ -28,6 +28,13 @@ jobs:
           python tests/menu_text_test.py -v
           python tests/cfg_rows_test.py -v
           python tests/release_tools_test.py -v
+      # The game state lines in the log (runtime/state_log.c through tests/state_log_check.c on a fake game), read back
+      # with tools/state_log.py: snapshots, changes, the crash block, a damaged line, a bug report zip. No game files.
+      - name: Game state log test
+        env:
+          XCX_CLANG: clang
+          XCX_REQUIRE_CLANG: "1"
+        run: python tests/state_log_test.py -v
       # xcx.ini.example and the settings rows (runtime/cfg_rows/) agree on every key's section. No game files.
       - name: Example ini sections test
         run: python tests/ini_sections_test.py -v

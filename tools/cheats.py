@@ -167,6 +167,106 @@ def ops(words):
     return out
 
 
+def _nib(w, i):
+    return (w >> (28 - 4 * i)) & 0xF
+
+
+def _regs(t, w):
+    """(read, written): the registers an opcode of runtime/cheat_vm.c run_one reads (as a value, an address or an
+    offset) and writes."""
+    n = [_nib(w, i) for i in range(8)]
+    if t == 0:
+        return {n[3]}, set()   # the offset register, added to every store's address
+    if t == 1:
+        return ({n[5]} if n[4] else set()), set()
+    if t == 3:
+        return (set(), {n[3]}) if (w >> 24) & 0xF == 0 else ({n[3]}, {n[3]})
+    if t == 4:
+        return set(), {n[3]}
+    if t == 5:
+        return ({n[3]} if n[4] == 1 else {n[5]} if n[4] in (2, 3) else set()), {n[3]}
+    if t == 6:
+        return {n[3]} | ({n[6]} if n[5] else set()), ({n[3]} if n[4] else set())
+    if t == 7:
+        return {n[3]}, {n[3]}
+    if t == 9:
+        right = set() if n[5] or n[2] in (7, 9) else {n[6]}   # 7 (not) and 9 (move) ignore the right operand
+        return {n[4]} | right, {n[3]}
+    if t == 0xA:   # store_addr: form 4 takes no base register (it still steps when n4 says so)
+        base = {n[3]} if n[5] != 4 or n[4] else set()
+        return {n[2]} | base | ({n[6]} if n[5] == 1 else set()), ({n[3]} if n[4] else set())
+    if t == 0xC0:
+        x = n[5]
+        return {n[4]} | ({n[6]} if x == 5 else {n[7]} if x == 1 else {n[6]} if x == 2 else
+                         {n[6], n[7]} if x == 3 else set()), set()
+    if t == 0xC1:
+        return ({n[5]} if n[6] == 1 else set()), ({n[3]} if n[6] in (0, 3) else set())
+    if t == 0xC2:
+        mask = {i for i in range(16) if w >> i & 1}
+        return (mask if n[2] == 1 else set()), (mask if n[2] in (0, 3) else set())
+    if t == 0xC3:
+        i = w >> 4 & 0xFF
+        return ({w & 0xF} if i >= 0x80 else set()), ({w & 0xF} if i < 0x80 else set())
+    if t == 0xFFF:
+        x = n[5]
+        return ({n[6]} if x in (2, 3, 4) else set()) | ({n[7]} if x in (1, 3) else set()), set()
+    return set(), set()
+
+
+def _clears(t, words):
+    """The registers an opcode sets to 0 whatever they held: 400R0000 00000000 00000000, and C1 and C2 in their clear
+    form."""
+    w = words[0]
+    if t == 4 and words[1] == 0 and words[2] == 0:
+        return {_nib(w, 3)}
+    if t == 0xC1 and _nib(w, 6) == 3:
+        return {_nib(w, 3)}
+    if t == 0xC2 and _nib(w, 2) == 3:
+        return {i for i in range(16) if w >> i & 1}
+    return set()
+
+
+def register_leaks(cheats):
+    """[(earlier, later, register)]: a register a cheat can leave set that a later cheat of the same file reads before
+    it writes it. The cheats of one file share registers within a run (runtime/cheat_vm.c cheat_run, 12 a second: the
+    registers start at 0, then the master codes run, then the switched-on cheats in file order), and an opcode 0 adds
+    its offset register to the address: a code write (04000000 ...) after a cheat that left r0 set goes to the wrong
+    address and does nothing (Max Funds before Hover, #243). A cheat leaves a register set unless an unconditional
+    opcode at its top level clears it after its last write. A later cheat's own write covers the reads after it in the
+    same conditional block and the blocks inside it, not those after the block ends or in its Else. Any cheat may be
+    on, so every earlier one counts. Not followed: values kept in the saved registers or statics (C1, C2, C3) and
+    handed to a later cheat that way, and a loop counter, which a finished loop leaves at 0 but this counts as set."""
+    order = [c for c in cheats if c.master] + [c for c in cheats if not c.master]
+    left, out, found = {}, [], set()   # left: register -> the earliest cheat that can leave it set
+    for c in order:
+        try:
+            os_ = ops(c.words)
+        except ValueError:
+            continue
+        # written: the registers this cheat wrote on every way to here; entry: the set each open block started with
+        written, entry, dirty = set(), [], set()
+        for t, words in os_:
+            read, wrote = _regs(t, words[0])
+            for r in sorted(read - written):
+                if r in left and (c.key, r) not in found:   # one finding per register and cheat
+                    found.add((c.key, r))
+                    out.append((left[r], c, r))
+            written |= wrote
+            dirty |= wrote
+            if not entry:
+                dirty -= _clears(t, words)
+            if t in (1, 8, 0xC0, 0xC4):
+                entry.append(set(written))
+            elif t == 2 and entry:
+                if _nib(words[0], 1) == 1:   # Else: back to what held when the block began
+                    written = set(entry[-1])
+                else:                         # End: the block's writes may not have run
+                    written = entry.pop()
+        for r in dirty:
+            left.setdefault(r, c)
+    return out
+
+
 VM_TYPES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xFF0, 0xFF1, 0xFFF}
 
 
