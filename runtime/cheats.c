@@ -124,7 +124,8 @@ static void state_read(void) {
     uint64_t n = 0;
     char *text = (char *)plat_file_read(path, &n);
     if (!text) return;
-    for (uint64_t i = 0; i < n;) {
+    uint64_t start = n >= 3 && !memcmp(text, "\xEF\xBB\xBF", 3) ? 3 : 0;   // editors add a BOM
+    for (uint64_t i = start; i < n;) {
         uint64_t e = i;
         while (e < n && text[e] != '\n') e++;
         uint64_t b = e;
@@ -134,7 +135,10 @@ static void state_read(void) {
             if (!s) rt_fatal("cheats: out of memory");
             memcpy(s, text + i, b - i);
             s[b - i] = 0;
-            state_push(s);
+            // One line per cheat: state_set takes out one, so a second copy would switch the cheat on again at the next
+            // start. Builds that missed a first line behind a BOM added such a copy when the cheat was switched on.
+            if (state_find(s) >= 0) free(s);
+            else state_push(s);
         }
         i = e + 1;
     }

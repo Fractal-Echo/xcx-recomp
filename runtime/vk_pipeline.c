@@ -2881,7 +2881,8 @@ static void lb_warm_worker(void *arg) {
     }
 }
 
-// Preparation: every variant of <dir>/shader-prepared.bin on every core at normal priority.
+// Preparation: every variant of <dir>/shader-prepared.bin on every core at normal priority (with P.gpl 0 only the
+// compute ones: there are no stage libraries to build).
 static void lb_warm_prepared(const char *dir) {
     char path[PLAT_PATH_MAX * 2 + 32];
     snprintf(path, sizeof path, "%s/shader-prepared.bin", dir);
@@ -2918,7 +2919,9 @@ static void lb_warm_prepared(const char *dir) {
     printf("prepare-shaders: warm %zu of %zu\n", n, n), fflush(stdout);
     for (int i = 0; i < k; i++) plat_thread_join(t[i]);
     lb_report("preparation done");
-    printf("prepare-shaders: %zu variants built into the driver cache on %d threads in %.0f ms\n", n, k, now_ms() - LB.t0);
+    printf(P.gpl ? "prepare-shaders: %zu variants built into the driver cache on %d threads in %.0f ms\n"
+                 : "prepare-shaders: of %zu variants only the compute ones built into the driver cache on %d threads in %.0f ms: "
+                   "graphics pipeline libraries are off\n", n, k, now_ms() - LB.t0);
     free(LB.e), LB.e = NULL, LB.n = 0, LB.next = 0, LB.done = 0;
 }
 
