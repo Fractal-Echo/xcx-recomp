@@ -15,6 +15,7 @@ from types import ModuleType, SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'recomp'))
 
+import battle_music  # noqa: E402
 import hook_checks  # noqa: E402
 import render_lists  # noqa: E402
 import mod_state  # noqa: E402
@@ -96,6 +97,10 @@ class HookSites(unittest.TestCase):
         other.nso.build_id = '0' * 40
         self.assertFalse(hooks.verified(other))
         self.assertFalse(hooks.verified(FakeModule(hooks, name='subsdk0')))
+
+    def test_battle_music(self):
+        self.check(battle_music)
+        self.mismatch(battle_music)
 
     def test_mod_state(self):
         self.check(mod_state)
