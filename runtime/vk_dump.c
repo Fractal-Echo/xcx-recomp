@@ -8,8 +8,9 @@
 //   ..._tm.png                                       float formats: x/(1+x) of the same image (the plain one clamps)
 //   passes.txt   per pass or dispatch: targets, draws, each distinct pipeline + texture set with its draws' summed
 //                instance and vertex-or-index counts (indirect draws only counted), its shaders' SPIR-V hashes
-//                (sh_<hash>.spv written once), the FNV-1a hashes and lengths of its program's guest vertex and
-//                fragment code (the same in every build) and the bound textures with their samplers
+//                (sh_<hash>.spv written once; XCX_DRAW_HIDE takes them), the FNV-1a hashes and lengths of its
+//                program's guest vertex and fragment code (the same in every build; XCX_DRAW_HIDE takes them too) and
+//                the bound textures with their samplers
 //   images.txt   per image: channel min/max, distinct texel values over the image and over its top quarter
 // Sampled 8-bit 2D textures up to TEX2D_CAP texels are copied once each as pass_<seq>_tex<id>_... at the end of the pass
 // that samples them; texture lines carry the storage address, mirror state, upload count and the image's and slot's
@@ -35,10 +36,12 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "input.h"
 #include "nvn_api.h"
 #include "vk.h"
 #include "vk_exec.h"
 #include "platform/platform.h"
+#include "test_hooks.h"
 
 #define MAX_PASSES 400
 #define PNG_CAP (2ull << 30)
@@ -414,7 +417,7 @@ static void buf_done(void *arg) {
 }
 
 static void buf_snap(VkExec *ex, int pass) {
-    if (!bd_size) return;
+    if (!bd_size || !bufs_f) return;   // no XCX_DUMP_BUF, or this dump's bufs.txt could not be written
     VkMemSpan s;
     if (!vk_mem_resolve(bd_addr, bd_size, &s) || s.avail < bd_size) return;
     VK_MEM_PICK(s);   // the GPU's view of the buffer
@@ -473,18 +476,24 @@ __attribute__((format(printf, 2, 3))) static void sp(Str *b, const char *fmt, ..
     b->n += (size_t)k;
 }
 
-// SPIR-V hash of a shader; the first time, its SPIR-V goes to sh_<hash>.spv.
+uint64_t vk_dump_spirv_hash(const GfxShader *s) {
+    uint64_t words = 0, h = 0xcbf29ce484222325ull;
+    const uint8_t *b = (const uint8_t *)gfx_shader_spirv(s, &words);
+    for (uint64_t i = 0; b && i < words * 4; i++) h = (h ^ b[i]) * 0x100000001b3ull;
+    return h;
+}
+
+// SPIR-V hash of a shader; the first time, its SPIR-V goes to sh_<hash>.spv. A capture on demand starts the table over
+// (vk_dump_poll), so each capture's folder holds the SPIR-V of its own shaders.
 #define SHADER_TAB 4096   // more than a frame's distinct shaders (a field frame has about a thousand)
+static struct { const GfxShader *s; uint64_t h; } shader_tab[SHADER_TAB];
+static int shader_tab_n;
 static uint64_t shader_hash(const GfxShader *s) {
-    static struct { const GfxShader *s; uint64_t h; } shader_tab[SHADER_TAB];
-    static int shader_tab_n;
     if (!s) return 0;
     for (int i = 0; i < shader_tab_n; i++)
         if (shader_tab[i].s == s) return shader_tab[i].h;
-    uint64_t words = 0, h = 0xcbf29ce484222325ull;
+    uint64_t words = 0, h = vk_dump_spirv_hash(s);
     const uint32_t *w = gfx_shader_spirv(s, &words);
-    const uint8_t *b = (const uint8_t *)w;
-    for (uint64_t i = 0; i < words * 4; i++) h = (h ^ b[i]) * 0x100000001b3ull;
     char path[600];
     snprintf(path, sizeof path, "%s/sh_%016llx.spv", dir, (unsigned long long)h);
     FILE *f = fopen(path, "wb");
@@ -886,9 +895,84 @@ out:
 
 static void make_dirs(char *path) { plat_file_mkdir_p(path); }
 
+// 0 when passes.txt or images.txt can't be written (both closed again).
+static int open_files(void) {
+    make_dirs(dir);
+    char path[600];
+    snprintf(path, sizeof path, "%s/passes.txt", dir);
+    passes_f = fopen(path, "w");
+    snprintf(path, sizeof path, "%s/images.txt", dir);
+    images_f = fopen(path, "w");
+    if (!passes_f || !images_f) {
+        if (passes_f) fclose(passes_f), passes_f = NULL;
+        if (images_f) fclose(images_f), images_f = NULL;
+        return 0;
+    }
+    if (bd_size) {
+        snprintf(path, sizeof path, "%s/bufs.txt", dir);
+        if (!(bufs_f = fopen(path, "w"))) rt_log("vk_dump: cannot write %s: no buffer snapshots in this dump", path);
+    }
+    return 1;
+}
+
+// ---- captures on demand (test hook, test_hooks.h): XCX_DUMP_HOTKEY=1 dumps no fixed frame; Ctrl+F12 in the game
+// window, or a test plan's framedump line, captures a frame a few presents later into <XCX_DUMP_DIR>/capNN, as often as
+// asked (one capture at a time). The other XCX_DUMP_* options apply to each capture. Between captures the dump's
+// hooks are off (vk_dump_armed).
+int vk_dump_hotkey;
+static int captures, key_was_down, requests;   // requests: plan lines not yet served
+static char base_dir[sizeof dir - 8];   // room for /capNNN
+
+int vk_dump_capture_request(void) {
+    if (!vk_dump_hotkey) return 0;
+    __atomic_add_fetch(&requests, 1, __ATOMIC_ACQ_REL);
+    return 1;
+}
+
+void vk_dump_poll(uint64_t frame) {
+    if (!vk_dump_hotkey) return;
+    int down = input_dump_key(), pressed = down && !key_was_down;
+    key_was_down = down;
+    if (!pressed && !__atomic_load_n(&requests, __ATOMIC_ACQUIRE)) return;
+    plat_mutex_lock(&rec_lock);
+    if (vk_dump_armed) {   // a capture being written: a key press is ignored, a plan's request waits for it to end
+        plat_mutex_unlock(&rec_lock);
+        if (pressed) rt_log("vk_dump: Ctrl+F12 while capture %d is still being written: ignored", captures);
+        return;
+    }
+    if (!pressed) __atomic_sub_fetch(&requests, 1, __ATOMIC_ACQ_REL);   // a key press serves no plan line
+    for (int i = 0; i < nents; i++) free(ents[i].text);   // a pass the last capture left open
+    // XCX_DUMP_BUF: each capture starts with a whole snapshot. buf_done (img_lock) no longer runs: the last capture's
+    // vk_dump_present waited for its jobs (vk_sync_finish) before vk_dump_armed went to 0.
+    free(bd_prev), bd_prev = NULL;
+    seq = copied = finished = 0;
+    png_bytes = 0;
+    last_targets = 0;
+    pass_skip = NULL;
+    nents = ents_over = pass_draws = 0;
+    nluts = nluts_done = 0;
+    shader_tab_n = 0;   // shader_hash's table: each capture writes its own sh_<hash>.spv
+    char probe[sizeof dir + 16];
+    do {   // the first number with no capture in the folder yet (an earlier run's captures stay as they are)
+        captures++;
+        snprintf(dir, sizeof dir, "%s/cap%02d", base_dir, captures);
+        snprintf(probe, sizeof probe, "%s/passes.txt", dir);
+    } while (plat_file_exists(probe) && captures < 9999);
+    if (!open_files()) {
+        plat_mutex_unlock(&rec_lock);
+        rt_log("vk_dump: capture %d not made: cannot write to %s", captures, dir);
+        return;
+    }
+    dump_frame = frame + 3;   // a few frames on: the frame count moves on just before the present, so frame + 1 is next
+    __atomic_store_n(&vk_dump_armed, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&rec_lock);
+    rt_log("vk_dump: capture %d is frame %llu, into %s", captures, (unsigned long long)dump_frame, dir);
+}
+
 void vk_dump_init(void) {
     const char *e = cfg_get("XCX_DUMP");
-    if (!e || !*e || !(dump_frame = strtoull(e, NULL, 10))) return;
+    vk_dump_hotkey = TEST_HOOKS_ON() && test_key_set("XCX_DUMP_HOTKEY");
+    if (!vk_dump_hotkey && (!e || !*e || !(dump_frame = strtoull(e, NULL, 10)))) return;
     const char *lf = cfg_get("XCX_DUMP_LOG");
     if (lf && *lf) log_from = strtoull(lf, NULL, 10);
     const char *sr = cfg_get("XCX_DUMP_SKIP_RUNS");
@@ -904,14 +988,13 @@ void vk_dump_init(void) {
         w[1] = *q == 'x' ? (uint32_t)strtoul(q + 1, &q, 10) : 0;
     }
     const char *d = cfg_get("XCX_DUMP_DIR");
+    if (vk_dump_hotkey && d && strlen(d) >= sizeof base_dir) {
+        rt_log("vk_dump: XCX_DUMP_DIR is longer than %d characters: no captures", (int)sizeof base_dir - 1);
+        vk_dump_hotkey = 0;
+        return;
+    }
+    snprintf(base_dir, sizeof base_dir, "%s", d && *d ? d : "dump");
     snprintf(dir, sizeof dir, "%s", d && *d ? d : "dump");
-    make_dirs(dir);
-    char path[600];
-    snprintf(path, sizeof path, "%s/passes.txt", dir);
-    passes_f = fopen(path, "w");
-    snprintf(path, sizeof path, "%s/images.txt", dir);
-    images_f = fopen(path, "w");
-    if (!passes_f || !images_f) rt_fatal("vk_dump: cannot write to %s", dir);
     const char *bf = cfg_get("XCX_DUMP_BUF");
     if (bf && *bf) {
         char *q;
@@ -922,9 +1005,13 @@ void vk_dump_init(void) {
         if (*q == ':') bd_w = (uint32_t)strtoul(q + 1, &q, 0);
         if (*q == ':') bd_h = (uint32_t)strtoul(q + 1, &q, 0);
         if (!bd_w || !bd_h) bd_stride = 0;
-        snprintf(path, sizeof path, "%s/bufs.txt", dir);
-        if (bd_size && !(bufs_f = fopen(path, "w"))) bd_size = 0;
     }
+    if (vk_dump_hotkey) {
+        if (e && *e) rt_log("vk_dump: XCX_DUMP=%.20s is not used: XCX_DUMP_HOTKEY captures on demand instead", e);
+        rt_log("vk_dump: captures on demand (Ctrl+F12, plan line framedump) into %s/capNN", base_dir);
+        return;
+    }
+    if (!open_files()) rt_fatal("vk_dump: cannot write to %s", dir);
     vk_dump_armed = 1;
     rt_log("vk_dump: frame %llu goes to %s", (unsigned long long)dump_frame, dir);
 }
@@ -944,4 +1031,5 @@ void vk_dump_present(uint64_t frame) {
     passes_f = NULL;
     rt_log("vk_dump: frame %llu: %d passes and dispatches, about %llu MB of PNGs in %s", (unsigned long long)frame, seq,
            (unsigned long long)(png_bytes >> 20), dir);
+    if (vk_dump_hotkey) __atomic_store_n(&vk_dump_armed, 0, __ATOMIC_RELEASE);   // the hooks off until the next capture
 }

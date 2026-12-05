@@ -170,6 +170,14 @@ void vk_exec_frame_log(const tex_t *presented, uint64_t frame);
 // textures, samplers) and images.txt (per image value statistics). The hooks run only when vk_dump_armed is set.
 extern int vk_dump_armed;
 void vk_dump_init(void);                 // reads the environment; vk_exec_record's first call
+// Captures on demand (test hook, XCX_DUMP_HOTKEY=1): vk_dump_poll, every present behind TEST_HOOKS_ON() (vk_backend.c
+// present_image), starts a capture when Ctrl+F12 went down or a plan asked; vk_dump_capture_request asks (0: the run is
+// not in that mode).
+extern int vk_dump_hotkey;   // XCX_DUMP_HOTKEY: set once by vk_dump_init (the first record), before the first present
+void vk_dump_poll(uint64_t frame);
+int vk_dump_capture_request(void);
+// The FNV-1a hash of a shader's SPIR-V, as passes.txt prints it (XCX_DRAW_HIDE matches it, test_draw.c).
+uint64_t vk_dump_spirv_hash(const GfxShader *s);
 void vk_dump_pass_end(VkExec *ex);       // after vkCmdEndRendering
 // After a draw's binds: count its vertex or index count, inst its instances (0 for an indirect draw), ind an indirect
 // draw's argument address (else 0).

@@ -2284,9 +2284,12 @@ static int prepare_draw(VkExec *ex, int prim, int32_t count, int restart, uint32
     }
     if (!vs || (has_fs && !fs)) return 0;
     if (has_fs && rain_droplets_hidden(ex)) return 0;   // the camera rain droplets, when the setting hides them
-    if (TEST_HOOKS_ON() && __atomic_load_n(&g_test_hide_ui, __ATOMIC_RELAXED) && ex->color[0].tex &&
-        test_hooks_ui_hidden(ex->color[0].tex->mem) && hide_ui_skips(ex))
-        return 0;   // XCX_HIDE_UI
+    if (TEST_HOOKS_ON()) {   // one test for both
+        if (g_test_draw_hide && test_draw_hidden(vs, has_fs ? fs : NULL, ex->prog)) return 0;   // XCX_DRAW_HIDE
+        if (__atomic_load_n(&g_test_hide_ui, __ATOMIC_RELAXED) && ex->color[0].tex &&
+            test_hooks_ui_hidden(ex->color[0].tex->mem) && hide_ui_skips(ex))
+            return 0;   // XCX_HIDE_UI
+    }
     int fx_ovr = 0;   // the Effects rows: a c3 copy bound for this draw (Bloom's, the lighting's floor)
     VkDescriptorBufferInfo fx_info = {0};
     if (has_fs) {
