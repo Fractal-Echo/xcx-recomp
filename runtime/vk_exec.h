@@ -171,7 +171,13 @@ void vk_exec_frame_log(const tex_t *presented, uint64_t frame);
 extern int vk_dump_armed;
 void vk_dump_init(void);                 // reads the environment; vk_exec_record's first call
 void vk_dump_pass_end(VkExec *ex);       // after vkCmdEndRendering
-void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeInfo *info);   // after a draw's binds
+// After a draw's binds: count its vertex or index count, inst its instances (0 for an indirect draw), ind an indirect
+// draw's argument address (else 0).
+void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeInfo *info, uint32_t count, uint32_t inst,
+                  uint64_t ind);
+// The FNV-1a hash and length of a program's guest code for one NVN stage (vk_exec_draw.c), the hash the Effects rows
+// match draws by: it stays when our shader translation changes. 0 when the program has no such stage.
+int vk_exec_guest_hash(const prog_t *p, int nvn_stage, uint64_t *h, uint32_t *len);
 // vk_ao.c (XCX_AO): the Ambient occlusion row. Pass begins (the scene depth), the game's occlusion draws (kind 1 the
 // occlusion with its projection, 2 and 3 its blurs; 1 = skip the draw), the lighting's descriptor for the game's
 // occlusion target while Strong ran (vk_ao_swap_image), per present.

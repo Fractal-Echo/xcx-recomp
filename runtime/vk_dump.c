@@ -6,8 +6,10 @@
 //   pass_<seq>_t<i>_<w>x<h>_<vkformat>_<name>.png   colour target i (td: depth; img<slot>: storage image; lut<id>: 3D;
 //                                                    a BC target drawn through a block view: its blocks as that view)
 //   ..._tm.png                                       float formats: x/(1+x) of the same image (the plain one clamps)
-//   passes.txt   per pass or dispatch: targets, draws, each distinct pipeline + texture set with its shaders' SPIR-V
-//                hashes (sh_<hash>.spv written once) and the bound textures with their samplers
+//   passes.txt   per pass or dispatch: targets, draws, each distinct pipeline + texture set with its draws' summed
+//                instance and vertex-or-index counts (indirect draws only counted), its shaders' SPIR-V hashes
+//                (sh_<hash>.spv written once), the FNV-1a hashes and lengths of its program's guest vertex and
+//                fragment code (the same in every build) and the bound textures with their samplers
 //   images.txt   per image: channel min/max, distinct texel values over the image and over its top quarter
 // Sampled 8-bit 2D textures up to TEX2D_CAP texels are copied once each as pass_<seq>_tex<id>_... at the end of the pass
 // that samples them; texture lines carry the storage address, mirror state, upload count and the image's and slot's
@@ -18,7 +20,7 @@
 // as x/2+1/2, UNORM and sRGB bytes written as stored. Caps: MAX_PASSES passes copied, PNG_CAP bytes of PNGs.
 // XCX_DUMP_TEX=<id>|<w>x<h>[,...]: those texture slots, or 2D textures of that size, are copied where first sampled,
 // whatever their format.
-// XCX_DUMP_UBO=1: each listed pipeline also prints the first 16 vec4 of its user uniform blocks (c3 and up), read from
+// XCX_DUMP_UBO=1: each listed pipeline also prints the first 64 vec4 of its user uniform blocks (c3 and up), read from
 // guest memory when the entry is listed. A block the submission rewrites with UpdateUniformBuffer shows its value from
 // before the submission (vk_exec_draw.c upd_note).
 // XCX_DUMP_ONLY=<w>x<h>: only images of that size are copied (the others still count as logged), so passes late in
@@ -41,7 +43,7 @@
 #define MAX_PASSES 400
 #define PNG_CAP (2ull << 30)
 #define INFLIGHT_CAP (3ull << 30)   // host buffers waiting for their submission
-#define MAX_ENTS 48                 // distinct pipeline + texture sets listed per pass
+#define MAX_ENTS 1024               // distinct pipeline + texture sets listed per pass (a field pass has hundreds)
 #define MAX_LUTS 256                // 3D textures and small sampled 8-bit 2D textures dumped per frame
 #define TEX2D_CAP (1u << 20)        // texels of a sampled 2D texture that is dumped
 
@@ -472,12 +474,13 @@ __attribute__((format(printf, 2, 3))) static void sp(Str *b, const char *fmt, ..
 }
 
 // SPIR-V hash of a shader; the first time, its SPIR-V goes to sh_<hash>.spv.
+#define SHADER_TAB 4096   // more than a frame's distinct shaders (a field frame has about a thousand)
 static uint64_t shader_hash(const GfxShader *s) {
-    static struct { const GfxShader *s; uint64_t h; } tab[1024];
-    static int n;
+    static struct { const GfxShader *s; uint64_t h; } shader_tab[SHADER_TAB];
+    static int shader_tab_n;
     if (!s) return 0;
-    for (int i = 0; i < n; i++)
-        if (tab[i].s == s) return tab[i].h;
+    for (int i = 0; i < shader_tab_n; i++)
+        if (shader_tab[i].s == s) return shader_tab[i].h;
     uint64_t words = 0, h = 0xcbf29ce484222325ull;
     const uint32_t *w = gfx_shader_spirv(s, &words);
     const uint8_t *b = (const uint8_t *)w;
@@ -486,12 +489,18 @@ static uint64_t shader_hash(const GfxShader *s) {
     snprintf(path, sizeof path, "%s/sh_%016llx.spv", dir, (unsigned long long)h);
     FILE *f = fopen(path, "wb");
     if (f) fwrite(w, 4, (size_t)words, f), fclose(f);
-    if (n < 1024) tab[n].s = s, tab[n].h = h, n++;
+    if (shader_tab_n < SHADER_TAB) shader_tab[shader_tab_n].s = s, shader_tab[shader_tab_n].h = h, shader_tab_n++;
     return h;
 }
 
-// Per pass: distinct pipeline + texture sets, draws, 3D textures to copy at its end.
-typedef struct { VkPipeline p; uint64_t th; int draws; char *text; } Ent;
+// Per pass: distinct pipeline + texture sets, draws, 3D textures to copy at its end. inst and idx sum the instances and
+// the vertex or index counts of the entry's direct draws; ind counts its indirect draws, whose counts the GPU reads
+// from a buffer (often written by a dispatch earlier in the frame), so they are not known here.
+typedef struct { VkPipeline p; uint64_t th; int draws; char *text; uint64_t inst, idx; int ind; } Ent;
+static void ent_count(Ent *e, uint32_t count, uint32_t inst, uint64_t ind) {
+    if (ind) e->ind++;
+    else e->inst += inst, e->idx += count;
+}
 static Ent ents[MAX_ENTS];
 static int nents, ents_over, pass_draws;
 typedef struct { VkImage image; VkFormat format; uint32_t w, h, d; int id, is2d; } Lut;
@@ -580,7 +589,7 @@ static void describe_bindings(Str *b, const VkExec *ex, const VkPipeInfo *info) 
             if (u->addr && vk_mem_resolve(u->addr, 1, &ms)) {
                 uint64_t n = u->size && u->size < ms.avail ? u->size : ms.avail;
                 const float *f = (const float *)(uintptr_t)u->addr;
-                for (uint64_t k = 0; k < 16 && (k + 1) * 16 <= n; k++)
+                for (uint64_t k = 0; k < 64 && (k + 1) * 16 <= n; k++)   // the first 64 vec4
                     sp(b, "%s[%llu] %g %g %g %g", k % 4 ? " " : "\n      ", (unsigned long long)k, f[4 * k], f[4 * k + 1],
                        f[4 * k + 2], f[4 * k + 3]);
             } else {
@@ -671,7 +680,8 @@ static uint64_t bindings_hash(const VkExec *ex, const VkPipeInfo *info) {
     return h;
 }
 
-void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeInfo *info) {
+void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeInfo *info, uint32_t count, uint32_t inst,
+                  uint64_t ind) {
     plat_mutex_lock(&rec_lock);
     if (!active()) goto out;
     pass_draws++;
@@ -679,6 +689,7 @@ void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeIn
     for (int i = 0; i < nents; i++)
         if (ents[i].p == p && ents[i].th == th) {
             ents[i].draws++;
+            ent_count(&ents[i], count, inst, ind);
             goto out;
         }
     if (nents == MAX_ENTS) {
@@ -688,8 +699,16 @@ void vk_dump_draw(VkExec *ex, const VkPipeState *s, VkPipeline p, const VkPipeIn
     Str b = {0};
     sp(&b, "vs %016llx fs %016llx prog %llu prim %d\n", (unsigned long long)shader_hash(s->vs),
        (unsigned long long)shader_hash(s->fs), (unsigned long long)(ex->prog ? ex->prog->serial : 0), s->prim);
+    if (ex->prog) {   // the guest code hashes, which stay when our translation changes (what the Effects rows match)
+        uint64_t gv, gf;
+        uint32_t lv, lf;
+        vk_exec_guest_hash(ex->prog, 0 /* vertex */, &gv, &lv);
+        vk_exec_guest_hash(ex->prog, 1 /* fragment */, &gf, &lf);
+        sp(&b, "    guest vs %016llx/%u fs %016llx/%u\n", (unsigned long long)gv, lv, (unsigned long long)gf, lf);
+    }
     describe_bindings(&b, ex, info);
-    ents[nents++] = (Ent){p, th, 1, b.s};
+    ents[nents] = (Ent){p, th, 1, b.s, 0, 0, 0};
+    ent_count(&ents[nents++], count, inst, ind);
 out:
     plat_mutex_unlock(&rec_lock);
 }
@@ -753,7 +772,8 @@ void vk_dump_pass_end(VkExec *ex) {
     }
     if (ex->depth.tex) target_line(ex, &ex->depth, "td", n);
     for (int i = 0; i < nents; i++) {
-        fprintf(passes_f, "  pipe %d (draws %d): %s", i, ents[i].draws, ents[i].text);
+        fprintf(passes_f, "  pipe %d (draws %d): inst %llu idx %llu ind %d | %s", i, ents[i].draws,
+                (unsigned long long)ents[i].inst, (unsigned long long)ents[i].idx, ents[i].ind, ents[i].text);
         free(ents[i].text);
     }
     if (ents_over) fprintf(passes_f, "  ... %d more draws with other pipeline/texture sets\n", ents_over);
