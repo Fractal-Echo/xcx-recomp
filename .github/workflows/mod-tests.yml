@@ -8,7 +8,13 @@
 name: Mod manager tests
 
 on:
+  # master after a merge, and ci/* tags (a fork checks a commit there before it goes to a pull request).
+  # Other branch pushes are left to pull_request, so a PR commit runs once.
   push:
+    branches:
+      - master
+    tags:
+      - "ci/**"
   pull_request:
 
 permissions:
@@ -16,9 +22,6 @@ permissions:
 
 jobs:
   test:
-    # A push runs it, and so does a pull request from a fork, which runs in this repository rather than the fork's;
-    # a pull request from a branch of this repository was already run by its push.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
