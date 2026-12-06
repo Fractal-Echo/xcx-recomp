@@ -84,6 +84,11 @@ void rt_perf_step_sample(const char *line, const PerfStats *s, float p99);
 const char *rt_perf_step_setting(void);
 int rt_perf_step_status(char *out, size_t n);
 int rt_perf_step_frames(const PerfStats *s, int want, float *avg, float *p99, float *max);
+void test_dev_grant_init(void);     // dev_grant.c: XCX_DEV_GRANT, a Skell, flight, items, named settings, ride
+void test_save_meta_init(void);     // save_meta.c: XCX_SAVE_META*, plan line "meta"
+// save_meta.c, behind TEST_HOOKS_ON() (fs_host.c, a save written): the next present dumps the game data object
+void save_meta_committed(void);
+void save_meta_flush(void);   // ... and at the run's end (boot.c), behind TEST_HOOKS_ON(): the dumps still queued
 // world_probe.c, behind TEST_HOOKS_ON(): every draw's vertex c3 binding (vk_exec_draw.c, the camera)
 void world_probe_note_draw(uint64_t addr, uint64_t size, uint64_t frame);
 
