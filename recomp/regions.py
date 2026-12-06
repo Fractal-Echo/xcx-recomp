@@ -3,7 +3,7 @@ survey rate, rewards and rows in the survey panels (docs/regions.md). Every site
 instruction word (WORDS) when the code is generated; runtime/regions.c answers the hooks. The sites, in order: the hex
 table switch, the minimap, the Segments tab's markers and layers, the Survey Reward List, Region Intel on the Segments,
 FrontierNav and Map tabs, Map Shortcuts, far regions' segment slots and the manager's slot loops, the field-region
-test, the probe reveal, the discovery flag and the Enemy Index filter.
+test, the probe reveal, the discovery flag, the field objects' region sets and the Enemy Index filter.
 
 The first piece, the hex table. The segment manager's init (main+0x3fd110) fills one slot per map region id 0..23 and asks main+0x3fe1f4 for each
 slot's hex table: a fixed switch that knows ids 2-7, 10 and 13-16 only (SEG_Terminal1501, ...) and returns the table

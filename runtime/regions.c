@@ -1248,7 +1248,9 @@ int region_mi_row(Cpu *c) {
 // zone with a BTL_EnBookZone row but no hexagons is not a mod region and stays under Other, so without mod regions the
 // filter is the game's. How the screen is built is in runtime/region_book.h. The game keeps the checks by position in
 // main+0x2723218, so they stay in place as long as the mod set does; whether that block stays out of the save has not
-// been traced. Decided once a boot, when the filter first opens (after a world load, so far_setup has run).
+// been traced. Decided once a boot, when the filter first opens. It opens only in the field, so the world load has
+// made the segment manager, whose init loads the hex tables that make a slot a mod region; far_setup's own run (which
+// region sets can bring earlier, at the field objects' first region) is not enough on its own.
 #define BOOK_CELL (MAIN_BASE + 0x3ddbcc)       // x0 = table, x1 = column name, w2 = row id -> the cell
 #define BOOK_ZONE_NAME (MAIN_BASE + 0x17a8a15) // the game's own "ZoneID" column name string
 #define BOOK_ENEMIES 0x70                      // the book's enemy table, whose ZoneID the matcher reads
