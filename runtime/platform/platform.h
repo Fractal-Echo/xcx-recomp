@@ -42,6 +42,11 @@ int plat_thread_list(uint32_t *ids, char (*names)[32], int max, int *unlisted);
 // while it is suspended, and the copy is unwound after it runs on. 0 when it can't be read, or where the platform has no
 // way (Linux). One caller at a time (the freeze report): the copy is a static buffer.
 int plat_thread_stack(uint32_t tid, uintptr_t *frames, int max);
+#ifdef _WIN32
+// Ends the calling thread (one plat_thread_new* started) at once, without unwinding its stack; plat_thread_join
+// returns. Windows only: pthread_exit unwinds, so kernel.c exit_now longjmps to the thread start on Linux.
+_Noreturn void plat_thread_exit(void);
+#endif
 // Restricts t (NULL: the calling thread) to the logical processors in mask (bit n = processor n of the first group).
 // Returns the previous mask, 0 on failure.
 uint64_t plat_thread_affinity(PlatThread *t, uint64_t mask);

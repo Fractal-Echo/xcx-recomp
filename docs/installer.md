@@ -140,7 +140,8 @@ Saves are never touched. The game uses a game-file mod's copy the next time it l
 start-up (the bdat tables) needs a restart.
 
 Game-file mods keep their own flags and survey reward marks in a file next to each save slot, never in the game's
-save: [mod-state.md](mod-state.md).
+save: [mod-state.md](mod-state.md). A game-file mod can also add map regions of its own, with hexagons, a survey rate,
+rewards and rows in the survey panels: [regions.md](regions.md).
 
 The game's F1 menu has the same manager on its **Mods** tab (`runtime/mod_library.c`: WinHTTP downloads on Windows,
 curl on Linux, `runtime/mod_zip.c` unpacks), with the same checks and folder layout. Both write
@@ -364,7 +365,9 @@ For a release:
 2. Tag that commit `v<VERSION>` and push the tag. A tag that differs from `VERSION` stops the run. A passing run
    creates a draft release with the three packages and generated notes; put the printed notes above them and edit.
 3. Prove the packages locally. `--prove` reads `generated/upd`, `build/extracted/upd` and `build/upd/shaders`, which are
-   game-derived, so it never runs on a runner. Its shader probes need a census: make one once, from the shaders a local
+   game-derived, so it never runs on a runner. It runs the probes, and `--probe-kernel` once more under each mitigation
+   `tools/mitigated_run.py` can force (Windows; one the PC cannot enforce, such as shadow
+   stacks without a CPU that has them, prints "not run here"). Its shader probes need a census: make one once, from the shaders a local
    2.0.0 build met in play (`build/upd/shader-programs.bin`). Download both packages from the draft, then:
 
    ```sh
