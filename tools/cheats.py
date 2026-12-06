@@ -38,6 +38,9 @@ hash: the same over the cheat's words, so the runtime sees an edited cheat that 
   unsupported <note> says why
   combo      not a cheat: a combination set of code cheats of one file that replace the same instruction (combine()),
              on while all of them are; its name hash is the set's, <note> the members' name hashes
+  clash      not a cheat: two code cheats (of any files) that replace the same instruction where nothing that runs with
+             both on does what both do (clashes()), so only one of them can act; the runtime makes them one choice. Its
+             name hash is FNV-1a 32 of "<key>+<key>", <note> the two cheats' name hashes, in patch file order
 A code cheat that calls or jumps into a code cave it writes (words where main has zeros) gets the cave's body inlined
 at the call site (an adrp in it encoded again for the site); a conditional skip of one store in the body (cbz wN, +8; str wN, ...) is dropped. Branches inside
 the cave stay branches inside the inlined body (`<word>@<index>` words, recomp/patches.py), and a b or bl out of the
@@ -721,6 +724,38 @@ def combine(main, cheats, shared):
     return out
 
 
+def clashes(main, cheats, combos, shared=None):
+    """[(a, b)]: the pairs of code cheats, a before b in the patch file, that cannot act together. A site runs only
+    its first switched-on alternative, so where two cheats replace one instruction and nothing that runs with both
+    on does what both do, one of them silently does nothing: Damage Dealt x4 and One-Hit Kill (their caves set one
+    word to different values), or the steps of one cheat such as EXP x5 and EXP x10. A pair is fine at a site where
+    both have the same words, where a combination of the two of them runs (combine(); a larger one needs a third
+    cheat on), or where the first one's words already do what both do (Infinite HP and Damage Dealt x4 share a
+    branch into the cave, whose rest Infinite HP fills in). Cheats of different files count too: their sites share
+    the patch file. The runtime lets only one of a pair be on (runtime/cheats.c clash_off). combos: combine()'s
+    lists, all files."""
+    both = [(a, {c.key for c in members}) for _, members, a, _ in combos]
+    code = [c for c in cheats if c.kind == 'code']
+    out = []
+    for i, x in enumerate(code):
+        for y in code[i + 1:]:
+            for a in sorted(x.sites.keys() & y.sites.keys()):
+                if x.sites[a] == y.sites[a] or any(site == a and keys == {x.key, y.key} for site, keys in both):
+                    continue
+                writes = dict(x.writes)
+                if any(writes.setdefault(o, w) != w for o, w in y.writes.items()):
+                    out.append((x, y))
+                    break
+                try:
+                    words = convert(main, writes, shared).get(a)
+                except ValueError:
+                    words = None
+                if words != x.sites[a]:
+                    out.append((x, y))
+                    break
+    return out
+
+
 def site_line(name, main, a, repl):
     words = ' '.join(f'{w[1]:08x}@{w[2]}' if isinstance(w, tuple) else f'{w:08x}' for w in repl)
     return f'site {name} main {a:x} {main.word(a):08x} {words}'
@@ -770,6 +805,12 @@ def main():
     sites[:0] = [site_line(f'cheat_{key.lower()}', m, a, repl) for key, _, a, repl in combos]
     if combos:
         print(f'cheats: {len(combos)} combinations of cheats that replace the same instruction')
+    pairs = clashes(m, cheats, combos, shared)
+    for a, b in pairs:
+        key = fnv(f'{a.key}+{b.key}'.encode())
+        status.append(f'{key}\t{key}\tclash\t0\t{a.key} {b.key}')
+    if pairs:
+        print(f'cheats: {len(pairs)} pairs of cheats that cannot act together (one choice in the menu)')
     if sets:
         text += ('\n# Cheats of the mods folder (tools/cheats.py)\n' + '\n'.join(sets) + '\n' + '\n'.join(sites) + '\n')
     args.out.write_text(text)
