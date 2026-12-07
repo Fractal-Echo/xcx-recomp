@@ -41,7 +41,8 @@ holding up to about 85 bytes per byte (180 MB for 2 MB, 1 GB for 10 MB).
   When the top patch can't be used, the top whole copy below it is read (the same mod's or a lower one's), or the
   game's own copy when there is none.
 - **Files of the game's archive** (`sts.arh` / `sts.ard`, where most of the game's files are). A patch for a file the
-  archive doesn't have is not used.
+  archive doesn't have is not used. That includes the RomFS's loose files (the movies and some sounds): change those
+  with a whole copy instead. Setup lists such a patch with the files that are not the game's.
 - **When it applies.** A patch is read when the game opens its file. A mod turned on, off or updated while the game
   runs applies to the files the game opens after that, as a whole copy does; what it has already loaded stays until it
   loads the file again. A result already in `<profile>/file-patches/` with the size and hash the patch names is used as it
@@ -52,11 +53,12 @@ holding up to about 85 bytes per byte (180 MB for 2 MB, 1 GB for 10 MB).
   while writing) can leave a `.tmp` file beside a result, which is never read and can be deleted with the folder.
 - **Older builds ignore patches.** A build from before file patches reads the game's own copy and says nothing; a
   patch of a format version the build doesn't know is refused and logged, and the copy below it is read.
-- **A patch that can't be used is tried once.** One that can't be read, was made from another copy, is damaged or
-  whose result can't be written (on Windows also a result whose full path passes about 250 characters, or one the game
-  still has open from before its mod was updated) is logged once,
-  and the copy below it is read until the mod list or the mod changes. Only a patch tried before the game's archive is
-  readable is tried again at the next open.
+- **A patch that can't be used is tried once.** One that can't be read, is for a file the archive doesn't have, was
+  made from another copy, is damaged or whose result can't be written (on Windows also a result whose full path passes
+  about 250 characters, or one the game still has open from before its mod was updated) is logged once, and the copy
+  below it is read until the mod list or the mod changes. A patch tried before the game's archive is readable, or
+  whose file the archive couldn't read or unpack at that moment (or with memory short), is tried again at the next
+  open.
 
 ## Layout
 

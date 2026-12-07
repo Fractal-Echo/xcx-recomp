@@ -67,13 +67,15 @@ class Plan:
     @property
     def file_patches(self):
         """File patches (<path>.xpatch, as tools/file_patch.py writes them): installed as they come, put on the game's
-        own copy of <path> when the game opens it, never game files of their own."""
-        return sorted(g for g in self.files.values() if is_file_patch(g))
+        own copy of <path> when the game opens it, never game files of their own. One for a file the game's archive
+        doesn't have (a loose file of the RomFS too) is never used: it is with the added files instead."""
+        added = set(self.added)
+        return sorted(g for g in self.files.values() if is_file_patch(g) and g not in added)
 
     @property
     def new_files(self):
-        """The added files that are not JSON tables, map pieces or file patches."""
-        return [g for g in self.added if not is_table_json(g) and not is_map_piece(g) and not is_file_patch(g)]
+        """The added files that are not JSON tables or map pieces (a file patch among them is one the game never uses)."""
+        return [g for g in self.added if not is_table_json(g) and not is_map_piece(g)]
 
 
 def is_table_json(game_path):
@@ -104,13 +106,13 @@ def table_target(game_path):
 
 
 def in_game(game_path, game):
-    """Whether a path is a game file, a JSON table of one, a map piece of the game's map, or a patch of a game
-    file."""
+    """Whether a path is a game file, a JSON table of one, a map piece of the game's map, or a patch of a file of
+    the game's archive (the game patches only those: a patch of a loose file of the RomFS is never used)."""
     if not game:
         return False
     return (game_path in game or is_table_json(game_path) and table_target(game_path) in game
             or is_map_piece(game_path) and MAP_HEADER in game
-            or is_file_patch(game_path) and game_path[:-len(FILE_PATCH_EXT)] in game)
+            or is_file_patch(game_path) and game.in_archive(game_path[:-len(FILE_PATCH_EXT)]))
 
 
 def is_title_id(name):

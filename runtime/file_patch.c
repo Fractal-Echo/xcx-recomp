@@ -196,10 +196,11 @@ again:
     size_t src_n = 0, res_n = 0;
     uint64_t patch_n = 0;
     uint8_t *patch = plat_file_read(patch_host, &patch_n), *res = NULL;
-    uint8_t *src = patch ? rom_archive_file(key, &src_n) : NULL;
-    int ok = 0, reused = 0, lasting = 1;
+    int ok = 0, reused = 0, lasting = 1, absent = 0;
+    uint8_t *src = patch ? rom_archive_find(key, &src_n, &absent) : NULL;
     if (!patch) snprintf(why, sizeof why, "the patch can't be read, or is empty");
-    else if (!src) snprintf(why, sizeof why, "the game's archive has no such file, or isn't mounted yet"), lasting = 0;
+    else if (!src && absent) snprintf(why, sizeof why, "the game's archive has no such file, or its index can't be read");
+    else if (!src) snprintf(why, sizeof why, "the game's archive isn't mounted yet, or can't be read"), lasting = 0;
     else if (!fits(patch, (size_t)patch_n, src, src_n, why, sizeof why)) {}
     else {
         // <profile>/file-patches/<mod id>/<key>, the key's folders kept, so no two mods' or keys' results share a name

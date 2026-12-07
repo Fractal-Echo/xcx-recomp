@@ -6,7 +6,8 @@
 // the outputs without writing them again, that a damaged output is made again (also one of the right size), and that an
 // output deleted while the game runs is made again at the next open. Then a key with folders (d/e/k, written under
 // <profile>/file-patches/m/d/e/) and a patch whose result is empty (key "empty"), each written once across a restart.
-// A failure that may pass (the archive not mounted yet) is not kept, one that lasts is, a success replaces a racing
+// A failure that may pass (the archive not mounted yet) is not kept, one that lasts is (also a file the archive lacks,
+// as a loose file of the RomFS: key "loose"), a success replaces a racing
 // thread's failure, a build a rebuild overtook is not kept, and file_patch_forget makes each key be looked at again.
 // Prints "ok <checks>" or a FAIL line per check that fails.
 #include <stdarg.h>
@@ -32,8 +33,15 @@ void rt_mods_shutdown(void) {}   // the platform file's exit path
 
 static int mounted = 1;   // 0: the archive reads nothing, as before the RomFS is mounted
 static int slow_entered;  // reads of a slow key begun: by then its build has looked up what was served
-uint8_t *rom_archive_file(const char *key, size_t *n) {
+static int archive_asked; // lookups of key "loose"
+uint8_t *rom_archive_find(const char *key, size_t *n, int *lasting) {
+    if (lasting) *lasting = 0;
     if (!mounted) return NULL;
+    if (!strcmp(key, "loose")) {   // the archive is read and has no such file
+        archive_asked++;
+        if (lasting) *lasting = 1;
+        return NULL;
+    }
     int slow = !strncmp(key, "slow", 4);
     if (slow) __atomic_add_fetch(&slow_entered, 1, __ATOMIC_RELEASE);
     if (slow) plat_sleep_ms(SLOW_MS);
@@ -173,6 +181,8 @@ int main(int argc, char **argv) {
     // a failure is kept: a patch that doesn't fit, one that can't be read, a result that can't be written
     verify(!serve("bad", out) && kept_for("bad") == 0, "a patch that doesn't fit is kept as a failure");
     verify(!serve("nopatch", out) && kept_for("nopatch") == 0, "a patch that can't be read is kept as a failure");
+    verify(!serve("loose", out) && kept_for("loose") == 0 && !serve("loose", out) && archive_asked == 1,
+           "a patch of a file the archive lacks is kept as a failure, so the next open doesn't look again");
     char blocked[1200];
     snprintf(blocked, sizeof blocked, "%s/file-patches/m/blocked", config.profile);
     plat_file_mkdir_p(blocked);   // a folder where the result goes: the write is refused

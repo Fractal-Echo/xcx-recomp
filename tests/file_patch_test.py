@@ -157,6 +157,7 @@ class Serve(unittest.TestCase):
             (patches / 'bad.xpatch').write_bytes(b'XPAT' + bytes(40))   # made from no copy of anything
             game0 = bytes(j & 255 for j in range(GAME_N))
             (patches / 'blocked.xpatch').write_bytes(file_patch.make(game0, b'mod!' + game0))   # its result can't be written
+            (patches / 'loose.xpatch').write_bytes(file_patch.make(game0, b'mod!' + game0))   # a file the archive lacks
             run = subprocess.run([str(exe), str(tmp / 'profile'), str(patches)], capture_output=True, text=True,
                                  timeout=60)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

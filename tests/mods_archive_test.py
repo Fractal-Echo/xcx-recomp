@@ -142,12 +142,13 @@ class PlanTest(unittest.TestCase):
         p = mod_layout.plan(members('fix/romfs/script/jp/tev025301.sb.xpatch',
                                     'fix/romfs/gimmick/world_info.bin.XPATCH', 'fix/romfs/script/jp/nothere.sb.xpatch',
                                     'fix/romfs/bdat/common.bdat.xpatch'), g)
-        self.assertEqual(p.file_patches, ['gimmick/world_info.bin.XPATCH', 'script/jp/nothere.sb.xpatch',
-                                          'script/jp/tev025301.sb.xpatch'])
-        self.assertEqual(p.new_files, ['bdat/common.bdat.xpatch'])
+        # (a patch of a file the archive lacks is never used: it is named with the files the game lacks)
+        self.assertEqual(p.file_patches, ['gimmick/world_info.bin.XPATCH', 'script/jp/tev025301.sb.xpatch'])
+        self.assertEqual(p.new_files, ['bdat/common.bdat.xpatch', 'script/jp/nothere.sb.xpatch'])
         en = json.loads((ROOT / 'installer' / 'text' / 'en.json').read_text(encoding='utf-8'))
         lines = mod_layout.describe(p, lambda i, **k: en[i].format(**k))
-        self.assertTrue(any('3 of these are file patches' in line for line in lines))
+        self.assertTrue(any('2 of these are file patches' in line for line in lines))
+        self.assertTrue(any(line.startswith('Not files of the game') and 'nothere.sb.xpatch' in line for line in lines))
         self.assertTrue(mod_layout.needs_confirm(p))
         # without a romfs folder the patches alone place the mod, under the folder above the game's own
         p = mod_layout.plan(members('MyMod/script/jp/tev025301.sb.xpatch', 'MyMod/readme.txt'), g)
@@ -158,6 +159,17 @@ class PlanTest(unittest.TestCase):
         p = mod_layout.plan(members('MyMod/script/jp/nothere.sb.xpatch'), g)
         self.assertEqual((p.how, p.matched), ('guessed', 0))
         self.assertTrue(mod_layout.needs_confirm(p))
+        # nor is a patch of a loose file of the RomFS (the movies): the game patches only files of its archive
+        loose = GamePaths(loose=['movie/op.usm'], hashes=g.hashes)
+        p = mod_layout.plan(members('MyMod/movie/op.usm.xpatch'), loose)
+        self.assertEqual((p.how, p.matched), ('guessed', 0))
+        self.assertTrue(mod_layout.in_game('movie/op.usm', loose))
+        # in a romfs folder it is listed with the files the game lacks, not counted as a patch the game puts on
+        p = mod_layout.plan(members('MyMod/romfs/movie/op.usm.xpatch', 'MyMod/romfs/script/jp/tev025301.sb.xpatch'), loose)
+        self.assertEqual((p.file_patches, p.new_files), (['script/jp/tev025301.sb.xpatch'], ['movie/op.usm.xpatch']))
+        lines = mod_layout.describe(p, lambda i, **k: en[i].format(**k))
+        self.assertTrue(any('1 of these are file patches' in line for line in lines))
+        self.assertTrue(any(line.startswith('Not files of the game') and 'op.usm.xpatch' in line for line in lines))
 
     def test_map_pieces(self):
         # a map mod as pieces: pieces.txt and its chunks under map/ma9990.pieces/, named as map pieces rather than as

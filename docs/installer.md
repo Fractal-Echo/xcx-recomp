@@ -101,8 +101,9 @@ what is in `mods/`:
   and put together with the game's map by the game at start-up. The layout check counts them as the game's when
   `map/ma9990.wismhd` is a game file, so they are named as map pieces, not as files the game lacks.
 - A file patch, `<path>.xpatch` ([file-patches.md](file-patches.md)), is installed as it comes and put on the game's
-  own copy of `<path>` when the game opens it. The layout check counts it as the game's when `<path>` is a game file,
-  so a mod of only patches is placed as surely and its patches are named as file patches.
+  own copy of `<path>` when the game opens it. The layout check counts it as the game's when `<path>` is a file of the
+  game's archive (`sts.arh`), so a mod of only patches is placed as surely and its patches are named as file patches;
+  a patch of any other file (a loose file of the RomFS too) is never used and is named with the files the game lacks.
 - `python -m installer.mods --dest DIR install ID --file A --file B` installs a library entry from downloaded files
   from a console, as the window does.
 - Archives: zip through Python's `zipfile`, RAR 4 and 5 through `bin/xcx-unpack` (`installer/unpack.c` over the RAR
