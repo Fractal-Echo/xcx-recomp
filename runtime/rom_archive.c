@@ -73,7 +73,12 @@ static uint8_t *arh;   // the index, read once (it never changes while the game 
 static uint64_t arh_size;
 static int arh_state;  // 0 not read, 1 good, -1 unusable
 
-uint8_t *rom_archive_file(const char *key, size_t *n) {
+uint8_t *rom_archive_file(const char *key, size_t *n) { return rom_archive_find(key, n, NULL); }
+
+uint8_t *rom_archive_find(const char *key, size_t *n, int *lasting) {
+    int last = 0;
+    if (!lasting) lasting = &last;
+    *lasting = 0;
     const char *mount = romfs_mount_name();
     if (!key || !mount || !*mount) return NULL;
     plat_mutex_lock(&lock);
@@ -84,6 +89,7 @@ uint8_t *rom_archive_file(const char *key, size_t *n) {
     }
     int good = arh_state > 0;
     plat_mutex_unlock(&lock);
+    *lasting = 1;   // from here a miss is the archive's answer: the index is read once and never changes
     if (!good) return NULL;
     char path[1100];
     int len = snprintf(path, sizeof path, "/%s", key);
@@ -97,6 +103,7 @@ uint8_t *rom_archive_file(const char *key, size_t *n) {
             off += (stored + align - 1) & ~(align - 1);
             continue;
         }
+        *lasting = 0;   // found: a read or unpack that fails now may not the next time
         uint64_t got = 0;
         uint8_t *p = rom_read(mount, "sts.ard", off, stored, &got);
         if (!p || got != stored) {
