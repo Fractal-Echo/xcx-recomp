@@ -147,6 +147,8 @@ static int table_exists(Cpu *c, const char *base, uint32_t id) {
     return rt_call(c, TABLE_BY_HASH, 1, (uint64_t)name_hash(name)) != 0;
 }
 
+static void sets_setup(Cpu *c);
+
 static int tables_off(void) {   // XCX_REGION_TABLES=0: no table lookups at all
     static int off = -1;
     if (off < 0) {
@@ -157,11 +159,12 @@ static int tables_off(void) {   // XCX_REGION_TABLES=0: no table lookups at all
 }
 
 // Which far regions exist: decided once a boot, where the guest state is whole, so the game's table lookup can run
-// (the loaded data doesn't change): at the entry of the manager's maker (main+0x3fcb0c, region_seg_create) and of its
-// init (region_far_setup). Only once the game's data is loaded (FLD_FieldNameList is found). The hooks after that go by
-// what this decided, and with no mod region they return at once. Those that need one of a mod region's tables call the
-// game's lookup: the call hooks at the call they stand in for, and the Enemy Index filter's after hooks through
-// call_inside, which keeps every guest register.
+// (the loaded data doesn't change): at the entry of the manager's maker (main+0x3fcb0c, region_seg_create), of its init
+// (region_far_setup) or of the field object manager's region change (region_sets_ready), whichever comes first.
+// Only once the game's data is loaded (FLD_FieldNameList is found). The hooks after that go by what this decided, and
+// with no mod region they return at once. Those that need one of a mod region's tables call the game's lookup: the
+// call hooks at the call they stand in for, and the Enemy Index filter's after hooks through call_inside, which keeps
+// every guest register.
 static void far_setup(Cpu *c) {
     if (tables_off()) {   // switched off: decided at once, without a call into the game
         far_ready = 1;
@@ -179,6 +182,7 @@ static void far_setup(Cpu *c) {
         vslot_far[slot] = (uint8_t)id;
     }
     if (far_count) rt_log("regions: %u far region(s), slots %u..%u", far_count, EXT_FIRST, EXT_FIRST + far_count - 1);
+    sets_setup(c);
 }
 
 // The game's table lookups clobber guest registers, and these run at a function's entry with its arguments live.
@@ -200,6 +204,11 @@ static void names_saved(Cpu *c) {
 }
 
 void region_seg_create(Cpu *c) {
+    if (!far_ready) far_setup_saved(c);
+}
+
+// The field object manager can change its region before the segment manager is made.
+void region_sets_ready(Cpu *c) {
     if (!far_ready) far_setup_saved(c);
 }
 
@@ -301,6 +310,21 @@ static uint32_t bdat_cell(uint64_t t, uint32_t r, uint32_t col) {
     uint32_t s = size[LD8(t + LD32(t + 24) + 3 * col) % 14];
     uint64_t p = t + LD32(t + 32) + (uint64_t)r * LD32(t + 36) + off;
     return s == 1 ? LD8(p) : s == 2 ? LD16(p) : LD32(p);
+}
+
+// The mod regions' sets (runtime/region_sets.c): FLD_RegionSet<id>, one row, the set's number in column 1 (an integer).
+static void sets_setup(Cpu *c) {
+    for (uint32_t id = 1; id < 256; id++) {
+        if (id < REGION_SLOTS ? !(own_regions >> id & 1) : !far_vslot[id]) continue;
+        char name[40];
+        snprintf(name, sizeof name, "FLD_RegionSet%u", id);
+        uint64_t t = rt_call(c, TABLE_BY_HASH, 1, (uint64_t)name_hash(name));
+        if (!t) continue;
+        uint32_t type = LD32(t + 8) > 1 && LD32(t + 12) ? LD8(t + LD32(t + 24) + 3) : 0;
+        if (type >= 1 && type <= 6) region_set_add(id, bdat_cell(t, 0, 1));
+        else rt_log("regions: %s has no row or no integer in column 1: not used", name);
+    }
+    region_sets_publish();
 }
 
 // ---- Probe reveals across regions ----
@@ -1224,7 +1248,9 @@ int region_mi_row(Cpu *c) {
 // zone with a BTL_EnBookZone row but no hexagons is not a mod region and stays under Other, so without mod regions the
 // filter is the game's. How the screen is built is in runtime/region_book.h. The game keeps the checks by position in
 // main+0x2723218, so they stay in place as long as the mod set does; whether that block stays out of the save has not
-// been traced. Decided once a boot, when the filter first opens (after a world load, so far_setup has run).
+// been traced. Decided once a boot, when the filter first opens. It opens only in the field, so the world load has
+// made the segment manager, whose init loads the hex tables that make a slot a mod region; far_setup's own run (which
+// region sets can bring earlier, at the field objects' first region) is not enough on its own.
 #define BOOK_CELL (MAIN_BASE + 0x3ddbcc)       // x0 = table, x1 = column name, w2 = row id -> the cell
 #define BOOK_ZONE_NAME (MAIN_BASE + 0x17a8a15) // the game's own "ZoneID" column name string
 #define BOOK_ENEMIES 0x70                      // the book's enemy table, whose ZoneID the matcher reads

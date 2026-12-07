@@ -3,7 +3,7 @@ survey rate, rewards and rows in the survey panels (docs/regions.md). Every site
 instruction word (WORDS) when the code is generated; runtime/regions.c answers the hooks. The sites, in order: the hex
 table switch, the minimap, the Segments tab's markers and layers, the Survey Reward List, Region Intel on the Segments,
 FrontierNav and Map tabs, Map Shortcuts, far regions' segment slots and the manager's slot loops, the field-region
-test, the probe reveal, the discovery flag and the Enemy Index filter.
+test, the probe reveal, the discovery flag, the field objects' region sets and the Enemy Index filter.
 
 The first piece, the hex table. The segment manager's init (main+0x3fd110) fills one slot per map region id 0..23 and asks main+0x3fe1f4 for each
 slot's hex table: a fixed switch that knows ids 2-7, 10 and 13-16 only (SEG_Terminal1501, ...) and returns the table
@@ -206,6 +206,28 @@ SLOT_WORDS = {0x3fe9d0: 0x5284a20a, 0x3ffb14: 0x5284a209, 0x563490: 0x5284a20a,
               0x563898: 0x5284a208, 0x563940: 0x5284a209, 0x5639c8: 0x5284a20b, 0x5639dc: 0x5284a20a,
               0x563a40: 0x5284a20a, 0x563b00: 0x5284a209, 0x563b70: 0x5284a20a, 0x563c20: 0x5284a209,
               0x563d10: 0x5284a20a, 0x56410c: 0x5284a20a, 0x5643f8: 0x5284a20a}
+# A mod region's own field objects (runtime/region_sets.c). The field object manager's region change, four copies:
+# stp x29, x30, [sp, #-0x20]! at the entry, w1 = the new region.
+SET_ENTRIES = (0x36cf40, 0x36cf90, 0x36cfe0, 0x36d030)
+# The field object code's calls of the current region's getter, whose answer it compares with the objects' region.
+SET_CURRENT_CALLS = (0x379bb0, 0x37a0a0, 0x385848, 0x3863d0, 0x393ffc, 0x398f4c, 0x39b5ac, 0x39f0ac)
+SET_CURRENT_GETTER = 0x182214
+# The lookups that load and free a set, each at its load of a row's region id: the registers with the wanted id, the id
+# loaded and the base of the row's address.
+SET_LOAD = 0x36c774                       # ldr w15, [x15, #0x898] in main+0x36c6b0 (x19 = the manager): loads a set
+SET_LOOKUPS = {SET_LOAD: (8, 15, 10),
+               0x36d394: (10, 15, 9)}     # ldr w15, [x14] in main+0x36d320: frees one
+# main+0x36ca00 (w1 = a region -> its row in the table, or 0) as the field object code calls it, with an object's region
+# (+0x4c). Its other callers (the field's script, effects, sounds) keep the game's answer: an empty row of ours would
+# unload what "no row" leaves alone.
+SET_ROW_CALLS = (0x37db78, 0x3858c0, 0x386408)
+SET_ROW_GETTER = 0x36ca00
+SET_WORDS = {0x36cf40: 0xa9be7bfd, 0x36cf90: 0xa9be7bfd, 0x36cfe0: 0xa9be7bfd, 0x36d030: 0xa9be7bfd,
+             0x379bb0: 0x97f82199, 0x37a0a0: 0x97f8205d, 0x385848: 0x97f7f273, 0x3863d0: 0x97f7ef91,
+             0x393ffc: 0x97f7b886, 0x398f4c: 0x97f7a4b2, 0x39b5ac: 0x97f79b1a, 0x39f0ac: 0x97f78c5a,
+             SET_LOAD: 0xb94899ef, 0x36d394: 0xb94001cf, 0x37db78: 0x97ffbba2, 0x3858c0: 0x97ff9c50,
+             0x386408: 0x97ff997e}
+
 # The Enemy Index filter (runtime/regions.c "Enemy Index filter"): the screen is built from a list of records the
 # function main+0x5de3c4 picks by filter kind; the Enemy Index's list pointer is loaded at BOOK_LIST (ldr x22, [x22,
 # #0xfd0]) and runtime/regions.c hands back a copy with a "Region Found" checkbox per mod region. The matcher
@@ -237,7 +259,7 @@ WORDS = {SITE: 0x94000393,  # bl +0xe4c
          0x855f3c: 0xb94ac108,     # ldr w8, [x8, #0xac0]
          0x85686c: 0xaa1f03e8, 0x855fd0: 0xaa1f03e8,   # mov x8, xzr
          **INTEL_WORDS, **SHORTCUT_WORDS, **BP_WORDS, **SLOT_WORDS, **INIT_WORDS,
-         **LOOP_WORDS, **RW_WORDS, **MI_WORDS, **BOOK_WORDS}
+         **LOOP_WORDS, **RW_WORDS, **MI_WORDS, **SET_WORDS, **BOOK_WORDS}
 
 
 def verified(mod):
@@ -263,6 +285,8 @@ def entry(mod, address):
         return 'if (region_probe_reveal(c)) return;'
     if address - mod.base == FIELD_TEST:
         return 'if (region_field_test(c)) return;'
+    if address - mod.base in SET_ENTRIES:
+        return 'region_sets_ready(c); region_set_enter(c);'
     if address - mod.base == SEG_CREATE:
         return 'region_seg_create(c);'
     if address - mod.base == SEG_RATES:
@@ -296,6 +320,11 @@ def after(mod, address):
         return f'(void)(fsub64(&F, c->x[{counter}], region_slot_end()));'
     if (post := LOOP_POSTS.get(off)):
         return f'ST32(c->sp + {post[1]:#x}, (uint32_t)region_loop_value(c->x[{post[0]}]));'
+    if (site := SET_LOOKUPS.get(off)):
+        want, got, base = site
+        row = 'region_set_load(c->x[19], ' if off == SET_LOAD else 'region_set_row('
+        return (f'c->x[{got}] = region_set_id(c->x[{want}], c->x[{got}]); '
+                f'c->x[{base}] = {row}c->x[{want}], c->x[{base}]);')
     if off == SEG_SIZE:
         return 'c->x[0] = region_mgr_size(c->x[0]);'
     if off == BOOK_LIST:
@@ -371,6 +400,12 @@ def call(mod, address, target):
     """C for the BL at address (to target), or None to emit the plain call."""
     if address - mod.base in BP_FILL_CALLS:
         return f'{{ uint64_t panel_ = c->x[0]; f_{target:x}(c); region_bp_fill(c, panel_); }}'
+    if address - mod.base in SET_CURRENT_CALLS:
+        assert target == mod.base + SET_CURRENT_GETTER
+        return f'{{ f_{target:x}(c); region_set_current(c); }}'
+    if address - mod.base in SET_ROW_CALLS:
+        assert target == mod.base + SET_ROW_GETTER
+        return f'{{ uint64_t region_ = c->x[1]; f_{target:x}(c); region_set_found(c, region_); }}'
     if address - mod.base == BOOK_LABEL:
         return f'{{ if (!region_book_label(c)) f_{target:x}(c); }}'
     if address - mod.base == RW_ALLOC_CALL:
@@ -390,7 +425,8 @@ def call(mod, address, target):
     return f'{{ uint64_t region_ = c->x[1]; f_{target:x}(c); region_hex_table(c, region_); }}'
 
 
-CALL_SITES = {SITE, *SEGMAP_SITES, *BP_FILL_CALLS, BOOK_LABEL, RW_ALLOC_CALL, SHORTCUT_ALLOC_CALL, INTEL_ALLOC_CALL, INTEL_FILL_CALL}
+CALL_SITES = {SITE, *SEGMAP_SITES, *BP_FILL_CALLS, BOOK_LABEL, RW_ALLOC_CALL, SHORTCUT_ALLOC_CALL, INTEL_ALLOC_CALL,
+              INTEL_FILL_CALL, *SET_CURRENT_CALLS, *SET_ROW_CALLS}
 
 
 class _Offsets:
