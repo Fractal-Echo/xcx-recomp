@@ -22,7 +22,7 @@ test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
 | Key | What it does |
 |---|---|
 | `XCX_INI=<file>` | Read and write that file instead of `xcx.ini` next to `xcx.exe`, so a test that changes settings leaves the player's file alone. Without it, a run with the test hooks on writes no settings file at all: whatever changes a setting (a plan line, a menu row, F11's window size), the change holds for that run only, and the log says so once. |
-| `XCX_FAKE_PAD=1` | An SDL virtual gamepad stands in for a controller. Real controllers are ignored, and so are the keyboard and the mouse, by the game's controls and by the menu (F1, Esc, F10 and F2 do nothing), so a person at the machine does not steer the run. F11 still switches the window mode, and typing still reaches the game's own text entry. Its sticks rest until the plan moves them. |
+| `XCX_FAKE_PAD=1` | An SDL virtual gamepad stands in for a controller. Real controllers are ignored, and so are the keyboard and the mouse, by the game's controls and by the menu (F1, Esc, F10 and F2 do nothing), so a person at the machine does not steer the run. F11 still switches the window mode, typing still reaches the game's own text entry, and with `XCX_DUMP_HOTKEY` Ctrl+F12 still starts a capture. Its sticks rest until the plan moves them. |
 | `XCX_FAKE_PAD=<file>` | The same, with stick positions from a file: lines `<frame> <lx> <ly> <rx> <ry>` (raw SDL axes, -32768..32767, y down), each from that presented frame on, in any order. |
 | `XCX_MENU_TEST_CAL=<file>` | A test plan (below). |
 | `XCX_MENU_TEST_CAL_AT=<frame>` | The presented frame the plan starts at (default 600). |
@@ -35,6 +35,9 @@ test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
 | `XCX_CAM_LOG=<presents>`, `XCX_CAM_PROBE=1` | Log the camera (position, look, yaw, pitch, field of view) every that many presents (1 to 1000000); or capture it without the log. A plan with a `cam`, `warp`, `jump`, `turn`, `spot` or `spotsave` line turns the capture on itself. |
 | `XCX_SPOT_DIR=<folder>` | Where test spots are kept (up to 511 characters; default `<profile>/test-spots`, so give a test that copies its profile a folder of its own): `spots.jsonl`, one line per spot, and a picture each. |
 | `XCX_START_JUMP=<id>` | The game's own fast travel to that jump (skip travel) id (1 to 65535), 8 s after the field is first ready (below), with no plan: for framing a view by hand. Like any test key, it turns the test hooks on by itself. |
+| `XCX_DUMP_HOTKEY=1` | The frame dump (`XCX_DUMP`, `runtime/vk_dump.c`) captures on demand instead of at a fixed frame: Ctrl+F12 in the game window, or a plan's `framedump` line, captures a frame three presents later into `<XCX_DUMP_DIR>/capNN` (default `dump/cap01`, `dump/cap02`, ...), as often as asked, one capture at a time: a Ctrl+F12 while the last one is still being written is logged and ignored, a plan's `framedump` waits for it. The other `XCX_DUMP_*` keys apply to each capture; a capture of a whole frame can write a few GB of pictures, so `XCX_DUMP_ONLY` (one image size) keeps it small. A capture whose folder can't be written is logged and not made. The keys also reach the game: Left Ctrl is the left stick click in the default bindings, so use Right Ctrl, and F12 presses whatever is bound to it. See [What a draw is](#what-a-draw-is). |
+| `XCX_DRAW_HIDE=<hash>[,<hash>...]` | Skip every draw whose vertex or fragment shader, or whose program's guest code, has one of these hashes (up to 64, hex), the ones the frame dump lists: see [What a draw is](#what-a-draw-is). Each shader or program found is logged (`draw hide: hiding the draws of ...`, up to 64 lines). |
+| `XCX_DRAW_CALLERS=1\|2` | Tally the game's draw calls by the game code that made them, and log the table every 5 s (`draw callers: ...`). `1`: draws of more than one instance; `2`: every draw, indirect ones too. See [What a draw is](#what-a-draw-is). |
 | `XCX_DEV_GRANT=<file>` | Grants through the game's own functions once the field is up after the first save load: a Skell, Skell flight, items, the event scripts' named settings, a ride in the Skell ([Game state](#game-state)). |
 | `XCX_SAVE_META=1` | Writes the game data object out with a JSON of its known fields (funds, Miranium, Division, the save's place and time, the zone and leader now): 10 s after the party leader is first in the field after a save loaded from the title (`XCX_SAVE_META_SETTLE=<s>`, 0 to 600), after each save the game writes, every `XCX_SAVE_META_EVERY=<s>` seconds (0 to 3600, default 0: none), and at a plan's `meta` line. Into `XCX_SAVE_META_DIR` (default `<profile>/save-meta`; `run_game.py` deletes its profile copy, so give the run a folder); `XCX_SAVE_META_BYTES=<n>` (4096 to 16777216, default 720896: the whole object) and `XCX_SAVE_META_FIELDS=<name:offset:type ...>` ([Game state](#game-state)). |
 | `XCX_RENDER_LIST_WATCH=1` | The slot flip does not wait for the render job; the flips that meet a running job, and lists that close in another slot than they opened in, are logged ([architecture.md](architecture.md), "Threads and cores"). |
@@ -97,6 +100,7 @@ shot result
 | `weather <row>\|clear\|game` | The next weather change applies that row (needs `XCX_WEATHER` set, which arms the weather patch). |
 | `perf <label> [frames]` | Log the frame times of the last frames (1 to 120, default 30): average, 99th percentile, worst. Needs frame times: `XCX_PERF_LOG=1`, a stepper run or the overlay on. |
 | `perfstep start\|stop`, `perfstep wait [<seconds>]` | Start the perf stepper's run, or end the one that is on. The game acts at its next frame; the plan goes on once it has finished (the run on, or refused; the run ended, its settings back and the report written), at most 10 s later, and a request not taken by then is withdrawn. A `stop` before the game took a `start` withdraws the start, and one before an `XCX_PERF_STEP_AUTOSTART` run began withdraws that run. `wait` holds the plan until no run is on, asked for or still to start from `XCX_PERF_STEP_AUTOSTART`, at most that many seconds (0 to 101460; default 4 hours and a minute, plus the autostart's delay and 10 minutes when one is set). A line still waiting at its limit is logged and the plan goes on. |
+| `framedump` | A frame dump capture, as Ctrl+F12 (needs `XCX_DUMP_HOTKEY=1`; without it the line is logged as not done). The plan goes on at once: the capture starts once the one before it is written and is itself written a few frames later, so a `wait` after it keeps the run going until it is. |
 | `meta <label>` | A dump of the game data object now, as `XCX_SAVE_META`'s, named after the label (letters, digits, `-` and `_`, up to 32; needs `XCX_SAVE_META=1`). |
 
 The party lines (`pos`, `warp`, `jump`, `spot`) work on the 2.0.0 game only, and the moves not together with
@@ -195,6 +199,55 @@ non-zero, as for `XCX_DEV_WARP`: a save made in the open sea, where the zone rea
 menu pictured, all but Cheats, which shows only with cheats on) and `stick_probe.txt` (the virtual gamepad's sticks
 through the deadzone).
 
+## What a draw is
+
+Three tools find out which of the game's draws makes something on screen, for a rendering bug or a setting that has
+to recognize a draw.
+
+1. **The frame dump lists them.** `XCX_DUMP=<frame>`, or `XCX_DUMP_HOTKEY=1` and Ctrl+F12 or a plan's `framedump`,
+   writes `passes.txt`: per render pass, its targets (each also a picture) and each distinct pipeline and texture set
+   drawn into it, as
+
+   ```
+   pipe 298 (draws 7): inst 13 idx 1560 ind 0 | vs 9b7b62ce2b167486 fs 57fd42b57f087851 prog 9493 prim 4
+       guest vs b51541cacdecebc7/1536 fs ce6fd57d626ed358/2304
+   ```
+
+   `inst` and `idx` sum the instances and the vertex or index counts of its direct draws; `ind` counts its indirect
+   draws, whose counts the GPU reads from a buffer and are not listed. `vs` and `fs` are the SPIR-V hashes of our
+   translation of its shaders (each written once as `sh_<hash>.spv`): they change when the translation does, and one
+   program can have more than one translation. The `guest` line has the FNV-1a hash and length of the program's game
+   code per stage, the same in every build, the hashes the Effects rows recognize their draws by. The dump goes to
+   `XCX_DUMP_DIR`, relative to the game's folder (default `dump`); captures on demand go to `capNN` folders in it,
+   each with the first number not used there yet.
+2. **`XCX_DRAW_HIDE` takes them out.** Set to one or more of those vertex or fragment hashes, SPIR-V or guest (with
+   or without the guest line's `/<length>`), it skips the draws that have them, so a picture of the same view shows
+   what they drew. A guest hash hides every translation of the program and still works after a rebuild; a SPIR-V hash
+   hides one translation, in the build that wrote the dump. A skipped draw is missing everywhere: from a capture's
+   `passes.txt`, and from an occlusion query it was part of, which can change what the game draws next.
+3. **`XCX_DRAW_CALLERS` finds the code.** It tallies each draw call by its call site in the game (the return address
+   and two more frames up the frame-pointer chain, named as `main+0x...`) and its vertex or index count, with the
+   instances per call, so the code that builds a draw's instance list can be read. Every 5 s it logs one line per
+   site, up to 1536 (in New Los Angeles about 450 with `1`, 600 with `2`), and how many draws were left
+   out when the table was full; the frame that writes them is slower.
+
+A plan for a dump, `dump.txt`:
+
+```
+world 10
+wait 240
+shot before
+framedump
+wait 120
+```
+
+```
+python tools/run_game.py build/upd --plan dump.txt --env XCX_DUMP_HOTKEY=1 --env XCX_DUMP_ONLY=1920x1080 --env XCX_DUMP_DIR=../dumps
+python tools/run_game.py build/upd --plan dump.txt --tag dump-hidden --env XCX_DRAW_HIDE=ce6fd57d626ed358,57fd42b57f087851
+```
+
+The first writes `build/dumps/cap01`; the second takes the same picture with those draws hidden.
+
 ## Cost when off
 
 The hooks are compiled into every build. With no test key set they cost one predicted-not-taken branch at each place
@@ -206,13 +259,15 @@ function that applies a weather change (a few times per area, not per frame):
 
 | Where | How often | The check |
 |---|---|---|
-| `vk_exec_draw.c`, the draw setup | every draw | `TEST_HOOKS_ON()` before the hide-UI test, and again before the world probe's camera capture |
+| `vk_exec_draw.c`, the draw setup | every replayed draw | `TEST_HOOKS_ON()` once before the draw-hide and hide-UI tests, and again before the world probe's camera capture |
+| `nvn_api_cmd.c`, the draw calls | every recorded draw | before the draw-caller tally |
 | `nvn_api_obj.c`, `nvnQueuePresentTexture` | every present | before noting the presented image |
+| `vk_backend.c`, the present | every present | before the frame dump's capture key |
 | `boot.c`, `rt_frame_presented` | every frame | one call for all of the hooks' per-frame work, and a hook's picture handed to the shot writer |
 | `input.c`, the gamepad read | every input poll | before the fake pad's update |
 | `ui/menu.cpp`, the overlay frame | every frame | before the test plan and the perf stepper's box |
 | `ui/menu.cpp`, `ui/option_rows.cpp` | while the menu is open | before the plan's and the row log's work |
-| `boot.c`, start-up | once | before the time and weather pins, the world probe, the dev grant, the save metadata and the perf stepper start |
+| `boot.c`, start-up | once | before the time and weather pins, the world probe, the draw tools, the dev grant, the save metadata and the perf stepper start |
 | `boot.c`, the run's end (`--seconds`, a plan's end) | once | before waiting for the save metadata's dumps |
 | `dev_warp.c`, `rt_dev_warp_frame` (2.0.0 game only) | every game frame update | before the dev grant |
 | `fs_host.c`, a save's commit | each save the game writes | before noting it for the save metadata |
