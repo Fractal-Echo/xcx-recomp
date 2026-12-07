@@ -474,6 +474,7 @@ void rt_boot(void) {
         test_traces_init();        // plan lines fnrec and watch
         test_dev_grant_init();     // XCX_DEV_GRANT
         test_save_meta_init();     // XCX_SAVE_META
+        test_perf_init();          // the perf stepper, plan lines "perf" and "perfstep"
     }
     voice_lang_init();
     cheats_start();

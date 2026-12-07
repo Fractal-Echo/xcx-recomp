@@ -25,23 +25,24 @@ SKIP = {'test_hooks.c', 'test_hooks.h'}
 # (static functions, so the names count only in their file).
 HOOK_API = re.compile(r'^(test_hooks_\w+|test_plan_\w+|test_world_loaded|input_fake_pad_\w+|input_script_done'
                       r'|opt_row_arrow|test_time_init|test_weather_init|test_world_probe_init|world_probe_\w+|test_draw_\w+'
-                      r'|vk_dump_poll'
+                      r'|vk_dump_poll|test_perf_init|rt_perf_step_\w+'
                       r'|test_traces_init|test_fnrec_hit|test_romfs_trace|rt_watch_arm'
                       r'|test_dev_grant_init|dev_grant_frame|test_save_meta_init|save_meta_committed|save_meta_flush)$')
 HOOK_LOCAL = {
     'input.c': re.compile(r'^fake_\w+$'),                                    # XCX_FAKE_PAD
-    'menu.cpp': re.compile(r'^(plan_\w+|seen_\w+|ImGuiTestEngine\w*)$'),     # the test plan, ImGui's item hooks
+    'menu.cpp': re.compile(r'^(plan_\w+|seen_\w+|ImGuiTestEngine\w*|perf_log_\w+|perf_step_draw)$'),   # the test plan,
+                                                                     # ImGui's item hooks, the perf log
     'option_rows.cpp': re.compile(r'^geom_\w+$'),                             # XCX_MENU_GEOM, the plan's click
     'time_of_day.c': re.compile(r'^\w+$'),                                      # all of it: XCX_TIME_OF_DAY
     'weather.c': re.compile(r'^\w+$'),                                          # all of it: XCX_WEATHER
     'world_probe.c': re.compile(r'^\w+$'),                                      # all of it: the world probe
+    'perf_step.c': re.compile(r'^\w+$'),                                        # all of it: the perf stepper
     'test_draw.c': re.compile(r'^\w+$'),                                        # all of it: what a draw is
     'nvn_api_cmd.c': re.compile(r'^draw_caller$'),                              # XCX_DRAW_CALLERS's stack walk
     'test_traces.c': re.compile(r'^\w+$'),                                      # all of it: the debug traces
     'mods_page.cpp': re.compile(r'^nav_trace$'),                                # XCX_NAV_TRACE
     'dev_grant.c': re.compile(r'^\w+$'),                                        # all of it: XCX_DEV_GRANT
     'save_meta.c': re.compile(r'^\w+$'),                                        # all of it: XCX_SAVE_META
-
 }
 # Calls outside the gate, each with why it costs nothing idle.
 ALLOWED = {
