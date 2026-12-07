@@ -470,6 +470,7 @@ void rt_boot(void) {
         test_weather_init();
         test_time_init();
         test_world_probe_init();   // the camera, the party leader, warp, jump, spots, turn
+        test_draw_init();          // what a draw is: XCX_DRAW_HIDE, XCX_DRAW_CALLERS, the plan's framedump
         test_dev_grant_init();     // XCX_DEV_GRANT
         test_save_meta_init();     // XCX_SAVE_META
     }
