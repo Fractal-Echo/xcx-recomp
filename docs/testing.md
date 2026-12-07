@@ -38,6 +38,8 @@ test hooks: on (XCX_FAKE_PAD XCX_MENU_TEST_CAL)
 | `XCX_DUMP_HOTKEY=1` | The frame dump (`XCX_DUMP`, `runtime/vk_dump.c`) captures on demand instead of at a fixed frame: Ctrl+F12 in the game window, or a plan's `framedump` line, captures a frame three presents later into `<XCX_DUMP_DIR>/capNN` (default `dump/cap01`, `dump/cap02`, ...), as often as asked, one capture at a time: a Ctrl+F12 while the last one is still being written is logged and ignored, a plan's `framedump` waits for it. The other `XCX_DUMP_*` keys apply to each capture; a capture of a whole frame can write a few GB of pictures, so `XCX_DUMP_ONLY` (one image size) keeps it small. A capture whose folder can't be written is logged and not made. The keys also reach the game: Left Ctrl is the left stick click in the default bindings, so use Right Ctrl, and F12 presses whatever is bound to it. See [What a draw is](#what-a-draw-is). |
 | `XCX_DRAW_HIDE=<hash>[,<hash>...]` | Skip every draw whose vertex or fragment shader, or whose program's guest code, has one of these hashes (up to 64, hex), the ones the frame dump lists: see [What a draw is](#what-a-draw-is). Each shader or program found is logged (`draw hide: hiding the draws of ...`, up to 64 lines). |
 | `XCX_DRAW_CALLERS=1\|2` | Tally the game's draw calls by the game code that made them, and log the table every 5 s (`draw callers: ...`). `1`: draws of more than one instance; `2`: every draw, indirect ones too. See [What a draw is](#what-a-draw-is). |
+| `XCX_NAV_TRACE=1` | Log the Mods tab's focus around each pad or arrow press (see [Debug traces](#debug-traces)). |
+| `XCX_ROMFS_TRACE=1`, `XCX_ROMFS_TRACE_STACK=<text>` | Write every distinct path the game looks up to `romfs-trace.txt` (see [Debug traces](#debug-traces)); with the second, the guest call chain for paths containing that text. |
 | `XCX_DEV_GRANT=<file>` | Grants through the game's own functions once the field is up after the first save load: a Skell, Skell flight, items, the event scripts' named settings, a ride in the Skell ([Game state](#game-state)). |
 | `XCX_SAVE_META=1` | Writes the game data object out with a JSON of its known fields (funds, Miranium, Division, the save's place and time, the zone and leader now): 10 s after the party leader is first in the field after a save loaded from the title (`XCX_SAVE_META_SETTLE=<s>`, 0 to 600), after each save the game writes, every `XCX_SAVE_META_EVERY=<s>` seconds (0 to 3600, default 0: none), and at a plan's `meta` line. Into `XCX_SAVE_META_DIR` (default `<profile>/save-meta`; `run_game.py` deletes its profile copy, so give the run a folder); `XCX_SAVE_META_BYTES=<n>` (4096 to 16777216, default 720896: the whole object) and `XCX_SAVE_META_FIELDS=<name:offset:type ...>` ([Game state](#game-state)). |
 | `XCX_RENDER_LIST_WATCH=1` | The slot flip does not wait for the render job; the flips that meet a running job, and lists that close in another slot than they opened in, are logged ([architecture.md](architecture.md), "Threads and cores"). |
@@ -97,6 +99,8 @@ shot result
 | `time HH:MM` | Move the clock there (forward only, as `XCX_TIME_OF_DAY`). The plan goes on once the set holds and the light has followed (1.5 s after the write), or once it was logged `MISSED`, so a picture after it shows the new light; after 120 s without a usable clock the line is withdrawn (logged) and never applied later. |
 | `weather <row>\|clear\|game` | The next weather change applies that row (needs `XCX_WEATHER` set, which arms the weather patch). |
 | `framedump` | A frame dump capture, as Ctrl+F12 (needs `XCX_DUMP_HOTKEY=1`; without it the line is logged as not done). The plan goes on at once: the capture starts once the one before it is written and is itself written a few frames later, so a `wait` after it keeps the run going until it is. |
+| `fnrec <label> start\|stop` | Count every lifted game function the game runs between the two lines, written at `stop` to `fnrec-<label>.txt` (see [Debug traces](#debug-traces)). |
+| `watch <hex address>\|alias+<hex offset>\|main+<hex offset>` | Arm the `XCX_WATCH` write watchpoint on an address found while running (Windows; see [Debug traces](#debug-traces)). |
 | `meta <label>` | A dump of the game data object now, as `XCX_SAVE_META`'s, named after the label (letters, digits, `-` and `_`, up to 32; needs `XCX_SAVE_META=1`). |
 
 The party lines (`pos`, `warp`, `jump`, `spot`) work on the 2.0.0 game only, and the moves not together with
@@ -244,6 +248,84 @@ python tools/run_game.py build/upd --plan dump.txt --tag dump-hidden --env XCX_D
 
 The first writes `build/dumps/cap01`; the second takes the same picture with those draws hidden.
 
+## Debug traces
+
+For finding out what the game does, rather than checking a result: which files it reads, which of its functions run,
+who writes a value, where the menu's focus goes. They write a lot or slow the game down, so a run turns on only the one
+it needs.
+
+**Files the game reads.** `XCX_ROMFS_TRACE=1` writes `romfs-trace.txt` to `XCX_MENU_TEST_DIR` (default: the current
+folder): each distinct path the game looks up in its archive, once, with the milliseconds since the first one, as the
+archive keys it (lower case, `/` between folders). Lookups, whole-file reads and streamed reads all pass the same place
+(`runtime/romfs_mods.c` `romfs_mod_declines`), so the list holds what the game asks for whether or not a mod has the
+file: the files a mod would replace to change a place, a menu or a fight. Paths that are not plain ASCII are not
+keyed, so not listed. Up to 65536 paths; past that the log says so and the rest are left out. Each line is written to
+the file as it comes, so a run that crashes keeps the paths up to the crash. With `XCX_ROMFS_TRACE_STACK=<text>` (up
+to 127 characters, matched in lower case with `/`), every path containing that text is followed by the guest call
+chain that looked it up (the return address and up to 16 frames, as `main+0x...`), to find the game code that loads a
+file. Without `XCX_ROMFS_TRACE`, `XCX_ROMFS_TRACE_STACK` only turns the test hooks on (the log says no trace).
+
+```
+       0 monolib/system_font.txt
+    4636 map/mapcoli/ma01a_grd.wihkar
+         lr main+0x13b8ed4
+         frame  0 main+0x13b8ed4
+```
+
+**Functions the game runs.** A plan's `fnrec <label> start` and `fnrec <label> stop` count every lifted game function
+entered between them, on every guest thread, and write `fnrec-<label>.txt` to `XCX_MENU_TEST_DIR` at `stop`: one line
+per function, in the order they were first called, with its address as `<module>+0x...` (`main`, `subsdk0` or `sdk`),
+the number of calls, the first caller (`lr`), the first `x0` and its place in that order (`seq`). Two windows compared,
+one idle and one around an action (a button, a menu, a warp), show the functions the action ran. One window at a time;
+a label is letters, digits, `-` and `_` (up to 48). A window with no `stop` stays on until the run ends.
+
+```
+fnrec idle start
+wait 60
+fnrec idle stop
+button A
+fnrec press start
+wait 60
+fnrec press stop
+```
+
+(`button` needs `XCX_FAKE_PAD`, which `tools/run_game.py` sets.) While a window is on, every function entry costs a
+hash and an atomic add, which slows the game a lot: keep windows to a second or two. The first `start` allocates 36 MiB
+(a table of 1048576 slots and the list of the slots in use), kept for the rest of the run; a function that finds no
+free slot near its hash is counted, and the log line at `stop` says how many calls that was. `stop` writes the file on
+the frame that presents (a few thousand lines: a hitch of some tens of milliseconds, after the window). It uses the
+hook every lifted function has: `FN_ENTER` (`runtime/cpu.h`) calls `fnprof_hit` while the global `g_fnprof` is set,
+and only a `fnrec` window sets it, so fnrec adds nothing to the lifted code (see [Cost when off](#cost-when-off)).
+
+**Who writes a value (Windows).** `XCX_WATCH=<hex address>` (a diagnostics key, read from `xcx.ini` too, which does not
+turn the test hooks on) watches 4 bytes: the first 16 writes that reach them are logged with the host instruction, the
+lifted function and the guest call chain (`watch: write ...`), and each is let through. A write that starts on them
+always counts; one that starts up to 31 bytes before them (a store of up to 32 bytes, as `memset` and `memcpy` make)
+counts when it changed them, so such a write of the same value is not logged. `XCX_WATCH=alias+<hex offset>` names an
+address in the alias region, whose base is chosen at start-up, by its offset. The 4 bytes must sit in one page. Once
+that page is committed and writable (code, read-only data and no-access pages are never armed), it is made read-only;
+a write to another variable on it is let through for that one instruction (the trap flag) and the page is read-only
+again right after. When the runtime makes the page writable again (a frozen region thawed, a copy-on-write block saved, an alias view
+mapped again), the watch puts the protection back within a millisecond. A plan's `watch <hex address>|alias+<hex
+offset>|main+<hex offset>` line arms it on an address found while running, `main+` being an offset in the game's own
+data, as fnrec and the romfs trace print addresses (one watchpoint per run, from either). On Linux the key and the line
+log that the watchpoint is Windows only.
+
+What it does not see, and what it costs: a write by another thread while one thread's write is let through goes
+through unlogged, or, when that thread's write started up to 31 bytes before the 4 bytes, is logged as that thread's;
+writes in the millisecond before the protection is put back go through unlogged. Until 16 writes are logged, every write
+elsewhere on the page costs two exceptions. A file read into the page while it is armed fails (the system's write into
+a read-only page is refused, not faulted), so watch the variable, not a buffer the game reads files into. While armed,
+the page also reads as not writable to the rest of the runtime: its 2 MiB region is not frozen, its block gets no
+copy-on-write copy, and a cheat that writes there finds it read-only. A write after the page was made no-access goes
+on to the crash handler, as without the watch.
+
+**The Mods tab's focus.** `XCX_NAV_TRACE=1` logs the menu's focus on the Mods tab at the start and end of each frame,
+for 8 frames after arriving at the tab and after each D-pad, A, L/R or arrow key press (`nav start f<frame>
+keys[...] nav=<id> win=<window> ... listf=<id>@<frame> want=<id>`): ImGui's focused item, window, layer and
+rectangle, the move it is making, and the page's own list focus. For focus bugs a picture does not show, such as the
+cursor skipping a row or a press that moves nothing.
+
 ## Cost when off
 
 The hooks are compiled into every build. With no test key set they cost one predicted-not-taken branch at each place
@@ -263,11 +345,19 @@ function that applies a weather change (a few times per area, not per frame):
 | `input.c`, the gamepad read | every input poll | before the fake pad's update |
 | `ui/menu.cpp`, the overlay frame | every frame | before the test plan |
 | `ui/menu.cpp`, `ui/option_rows.cpp` | while the menu is open | before the plan's and the row log's work |
-| `boot.c`, start-up | once | before the time and weather pins, the world probe, the draw tools, the dev grant and the save metadata start |
+| `romfs_mods.c`, `romfs_mod_declines` | every file the game looks up | before the romfs trace |
+| `ui/mods_page.cpp`, the Mods tab | twice per frame while the tab is open | before the focus trace |
+| `boot.c`, start-up | once | before the time and weather pins, the world probe, the draw tools, the debug traces, the dev grant and the save metadata start |
 | `boot.c`, the run's end (`--seconds`, a plan's end) | once | before waiting for the save metadata's dumps |
 | `dev_warp.c`, `rt_dev_warp_frame` (2.0.0 game only) | every game frame update | before the dev grant |
 | `fs_host.c`, a save's commit | each save the game writes | before noting it for the save metadata |
 | ImGui's item code (`IMGUI_ENABLE_TEST_ENGINE`) | each menu item, while the overlay is drawn | ImGui's own `TestEngineHookItems` flag, which only a plan with `padpress` lines sets |
+
+The function recorder (`fnrec`) adds no site: `FN_ENTER`, at the entry of every lifted function, tests `g_fnprof`
+(predicted not taken) and calls `fnprof_hit` when it is set. The recorder lives behind that call (`fnprof_hit` in
+`runtime/main.c` hands it to `runtime/test_traces.c`), so the generated code does not depend on it, and only a plan's
+`fnrec` window sets `g_fnprof`. The write watchpoint costs nothing unless `XCX_WATCH` or a `watch` line arms it: until then no
+exception handler or thread exists.
 
 `TEST_HOOKS_ON()` tests a global set once at start-up (`runtime/test_hooks.c`). `tests/test_hooks_gate_test.py` (run
 by the content guard workflow) fails when hook code is reached without it, so a later hook cannot add a cost
@@ -278,7 +368,8 @@ ImGui's flag test per item while the menu or an overlay is drawn. The item hooks
 implemented in `runtime/ui/menu.cpp`; ImGui's separate test engine is not used.
 `tools/build_game.py --no-test-hooks` makes the test the constant 0, so the compiler drops every `TEST_HOOKS_ON()`
 site, builds ImGui without its hooks and leaves `XCX_INI` unread; the hook functions themselves are still compiled,
-with nothing calling them. A run with a test key set then logs that the build has no test hooks. The weather pin's
+with nothing calling them but `fnprof_hit`, whose call into the function recorder is reached only once a `fnrec` line
+sets `g_fnprof`, which such a build never registers. `XCX_WATCH` is not a test hook and works in every build. A run with a test key set then logs that the build has no test hooks. The weather pin's
 patch set is not one of those sites: the generator writes it into every build, this one included, as its usual
 switch test, and `XCX_WEATHER_PATCH` can still turn it on there (the game's own row then applies, since nothing pins
 one).

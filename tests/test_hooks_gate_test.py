@@ -26,6 +26,7 @@ SKIP = {'test_hooks.c', 'test_hooks.h'}
 HOOK_API = re.compile(r'^(test_hooks_\w+|test_plan_\w+|test_world_loaded|input_fake_pad_\w+|input_script_done'
                       r'|opt_row_arrow|test_time_init|test_weather_init|test_world_probe_init|world_probe_\w+|test_draw_\w+'
                       r'|vk_dump_poll'
+                      r'|test_traces_init|test_fnrec_hit|test_romfs_trace|rt_watch_arm'
                       r'|test_dev_grant_init|dev_grant_frame|test_save_meta_init|save_meta_committed|save_meta_flush)$')
 HOOK_LOCAL = {
     'input.c': re.compile(r'^fake_\w+$'),                                    # XCX_FAKE_PAD
@@ -36,6 +37,8 @@ HOOK_LOCAL = {
     'world_probe.c': re.compile(r'^\w+$'),                                      # all of it: the world probe
     'test_draw.c': re.compile(r'^\w+$'),                                        # all of it: what a draw is
     'nvn_api_cmd.c': re.compile(r'^draw_caller$'),                              # XCX_DRAW_CALLERS's stack walk
+    'test_traces.c': re.compile(r'^\w+$'),                                      # all of it: the debug traces
+    'mods_page.cpp': re.compile(r'^nav_trace$'),                                # XCX_NAV_TRACE
     'dev_grant.c': re.compile(r'^\w+$'),                                        # all of it: XCX_DEV_GRANT
     'save_meta.c': re.compile(r'^\w+$'),                                        # all of it: XCX_SAVE_META
 
@@ -45,6 +48,11 @@ ALLOWED = {
     ('main.c', 'main', 'test_hooks_init'),   # sets the gate, once at start-up
     # an XCX_INPUT_SCRIPT line ending in "every <n> until world": only a script that has one, read only then
     ('input.c', 'script_apply', 'test_world_loaded'),
+    # FN_ENTER (cpu.h) calls fnprof_hit only while g_fnprof is set, and only a plan's fnrec window (test_traces.c, behind
+    # the gate) sets it: idle, every lifted function pays FN_ENTER's g_fnprof test and nothing more
+    ('main.c', 'fnprof_hit', 'test_fnrec_hit'),
+    # XCX_WATCH, a diagnostics key (not a test key): read once at start-up, nothing per frame
+    ('main.c', 'main', 'rt_watch_arm'),
 }
 
 
